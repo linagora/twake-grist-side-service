@@ -138,22 +138,13 @@ export const docsRoutes = (deps: {
       await pointers.send(drivePointers(info).map((g) => ({ op: 'ensure' as const, instance: g.owner_instance!, externalId: doc.id, name, onlyIfExists: true, scope: 'drive' as const })))
       await pointers.reconcile(everyone(info, info.accessors), doc.id)
     },
-    [DOCS.documentMoved]: async (event) => {
-      const doc = parse(document, event)
-      const info = await documentOf(docs, doc.id)
-      // Docs brings the accesses the grants give back itself (M4)
-      if (info) await pointers.reconcile(everyone(info, info.tree_accessors), doc.id)
-    },
     [DOCS.documentTrashed]: async (event) => trashOrRestore(parse(document, event).id, 'trash'),
     [DOCS.documentRestored]: async (event) => trashOrRestore(parse(document, event).id, 'restore'),
     // Destroyed for good: the pointers left go at the next resynchronisation
     [DOCS.documentDeleted]: async () => {},
-    [DOCS.accessCreated]: async (event) => accessChanged(parse(access, event)),
     [DOCS.accessUpdated]: async (event) => accessChanged(parse(access, event)),
     // A managed access also goes when its person leaves the document, with no grant event after it (MBR-11)
     [DOCS.accessDeleted]: async (event) => accessChanged(parse(access, event), true),
-    [DOCS.invitationCreated]: async () => {},
-    [DOCS.invitationDeleted]: async () => {},
     [DOCS.grantCreated]: async (event) => grants.sync(toGrant(parse(grant, event))),
     [DOCS.grantUpdated]: async (event) => grants.sync(toGrant(parse(grant, event))),
     [DOCS.grantDeleted]: async (event) => {

@@ -13,11 +13,10 @@ import { driveRoutes } from './drive-events.ts'
 import { createGrants, groupDocId } from './grants/grants.ts'
 import { platformRoutes } from './platform-events.ts'
 import { createPointers, pointerName, titleOf } from './pointers/reconcile.ts'
-import { buildLanguageMapper } from './settings/language.ts'
 
 const logger = pino({ level: 'silent' })
-const ldapRestHmac = { serviceId: 'docs-side-service', secret: 's' }
-const options = { suffix: '.docs-note', mime: 'application/vnd.twake.docs', folder: 'Docs', app: 'docs-side-service', batchSize: 200 }
+const ldapRestHmac = { serviceId: 'grist-side-service', secret: 's' }
+const options = { suffix: '.grist', mime: 'application/vnd.twake.grist', folder: 'Grist', app: 'grist-side-service',batchSize: 200 }
 const ACME = 'acme.example.net'
 const ALICE = 'alice.example.net'
 const BOB = 'bob.example.net'
@@ -32,7 +31,7 @@ const setup = () => {
   const routes: Record<string, Handler> = {
     ...docsRoutes({ docs, pointers, grants, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
-    ...platformRoutes({ docs, pointers, grants, languageOverrides: {}, logger })
+    ...platformRoutes({ docs, pointers, grants, logger })
   }
   let n = 0
   /** An event at a given time */
@@ -53,7 +52,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
   it('a copy without actor of a document the drive holds no grant on is refused, and the file goes', async () => {
     const t = setup()
     t.docs.addDoc('SECRET', 'Secret', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileCopied, { id: 'forged-copy', instance: ACME, name: 'x.docs-note', metadata: { externalId: 'SECRET', externalCopyOf: 'forged' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'forged-copy', instance: ACME, name: 'x.grist', metadata: { externalId: 'SECRET', externalCopyOf: 'forged' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     expect([...t.docs.docs.keys()].filter((id) => id.startsWith('SECRET-copy'))).toEqual([])
     expect(t.docs.grantsById.size).toBe(0)
     // In the trash, not destroyed: the person can take it out if it was a mistake
@@ -67,7 +66,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     return t.emit(DRIVE.fileCopied, {
       id: 'copy',
       instance: 'owen.example.net',
-      name: 'x.docs-note',
+      name: 'x.grist',
       metadata: { externalId: 'SECRET', externalCopyOf: 'orig' },
       actor: { sub: 'owen' },
       author: { instance: `${member}.example.net`, email: `${member}@example.net` },
@@ -99,14 +98,14 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     t.docs.addDoc('IN', 'In', { accesses: { alice: 'owner' } })
     const grant = t.docs.addGrant('IN', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ACME, role: 'editor' })
     await t.docs.putGrantMembers(grant, [{ email: 'bob@example.net', workplace_fqdn: BOB }], at(0))
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).docs-note', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: BOB, email: 'bob@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).grist', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: BOB, email: 'bob@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     const copy = [...t.docs.docs.keys()].find((id) => id.startsWith('IN-copy'))!
     expect(grantsOf(t, copy).map((g) => g.source_id)).toEqual(['team'])
     expect(t.stack.sent.some((it) => it.op === 'trash' || it.op === 'remove')).toBe(false)
   })
 
   const newcomerCopy = (t: ReturnType<typeof setup>, extra: object = {}) =>
-    t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).docs-note', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: 'newcomer.example.net', email: 'newcomer@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1), ...extra })
+    t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).grist', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: 'newcomer.example.net', email: 'newcomer@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1), ...extra })
 
   it('a member Docs has no account for gets the copy in the name of the owner of the source, in the drive that holds a grant on it', async () => {
     const t = setup()
@@ -162,7 +161,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
   it('the same member is refused when the drive holds no grant on the source: the file goes to the trash', async () => {
     const t = setup()
     t.docs.addDoc('SECRET', 'Secret', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'S (copie).docs-note', metadata: { externalId: 'SECRET', externalCopyOf: 'o' }, author: { instance: 'newcomer.example.net', email: 'newcomer@example.net' }, drive_id: 'team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'S (copie).grist', metadata: { externalId: 'SECRET', externalCopyOf: 'o' }, author: { instance: 'newcomer.example.net', email: 'newcomer@example.net' }, drive_id: 'team', written_by: 'drive', updated_at: at(1) })
     expect(t.docs.copies.size).toBe(0)
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: 'c1' })])
   })
@@ -171,11 +170,11 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     const t = setup()
     t.docs.addDoc('IN', 'In', { accesses: { alice: 'owner' } })
     t.docs.addGrant('IN', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ACME, role: 'editor' })
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).docs-note', metadata: { externalId: 'IN', externalCopyOf: 'o' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).grist', metadata: { externalId: 'IN', externalCopyOf: 'o' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     const copy = [...t.docs.docs.keys()].find((id) => id.startsWith('IN-copy'))!
     expect(grantsOf(t, copy).map((g) => g.source_id)).toEqual(['team'])
     t.docs.addDoc('MINE', 'Mine', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'Mine (copie).docs-note', metadata: { externalId: 'MINE', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'Mine (copie).grist', metadata: { externalId: 'MINE', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })
     expect([...t.docs.docs.keys()].filter((id) => id.startsWith('MINE-copy'))).toHaveLength(1)
   })
 
@@ -183,7 +182,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     const t = setup()
     t.docs.addDoc('SECRET', 'Secret', { accesses: { alice: 'owner' } })
     // Docs cannot prove it: tried again for ten seconds, then given up, and never a grant
-    await expect(t.emit(DRIVE.fileMoved, { id: 'f', instance: ACME, name: 'x.docs-note', metadata: { externalId: 'SECRET' }, drive_id: 'team', drive_name: 'Team', from: { id: 'f', instance: ACME, dir_id: 'a-root', drive_id: 'other' }, updated_at: at(1) })).rejects.toMatchObject({ reason: 'unproven' })
+    await expect(t.emit(DRIVE.fileMoved, { id: 'f', instance: ACME, name: 'x.grist', metadata: { externalId: 'SECRET' }, drive_id: 'team', drive_name: 'Team', from: { id: 'f', instance: ACME, dir_id: 'a-root', drive_id: 'other' }, updated_at: at(1) })).rejects.toMatchObject({ reason: 'unproven' })
     expect(grantsOf(t, 'SECRET')).toHaveLength(0)
   })
 
@@ -191,7 +190,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     t.docs.addGrant('D', { source_kind: 'shared_drive', source_id: 'other', owner_instance: ACME, role: 'editor' })
-    await t.emit(DRIVE.fileMoved, { id: 'f', instance: ACME, name: 'D.docs-note', metadata: { externalId: 'D' }, drive_id: 'team', drive_name: 'Team', from: { id: 'f', instance: ACME, dir_id: 'a-root', drive_id: 'other' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'f', instance: ACME, name: 'D.grist', metadata: { externalId: 'D' }, drive_id: 'team', drive_name: 'Team', from: { id: 'f', instance: ACME, dir_id: 'a-root', drive_id: 'other' }, updated_at: at(1) })
     expect(grantsOf(t, 'D').map((g) => g.source_id)).toEqual(['team'])
   })
 
@@ -200,7 +199,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
   const authored = (author: string, actor?: string) => ({
     id: 'f',
     instance: ACME,
-    name: 'D.docs-note',
+    name: 'D.grist',
     metadata: { externalId: 'D' },
     drive_id: 'team',
     drive_name: 'Team',
@@ -282,7 +281,7 @@ describe('a grant of a drive in late (C2)', () => {
     const t = setup()
     t.docs.addDoc('M', 'M', { accesses: { alice: 'owner' } })
     t.docs.addGrant('M', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ACME, role: 'editor' })
-    const base = { name: 'M (copie).docs-note', metadata: { externalId: 'M', externalRole: 'owner', externalCopyOf: 'orig' }, author: { instance: ALICE, email: 'alice@example.net' }, written_by: 'drive' }
+    const base = { name: 'M (copie).grist', metadata: { externalId: 'M', externalRole: 'owner', externalCopyOf: 'orig' }, author: { instance: ALICE, email: 'alice@example.net' }, written_by: 'drive' }
     await t.emit(DRIVE.fileMoved, { ...base, id: 'c-alice', instance: ALICE, from: { id: 'c', instance: ACME, dir_id: 'root', drive_id: 'team' }, updated_at: at(2) })
     await t.emit(DRIVE.fileCopied, { ...base, id: 'c', instance: ACME, drive_id: 'team', drive_name: 'Team', updated_at: at(1) })
     const copy = [...t.docs.docs.keys()].find((id) => id.startsWith('M-copy'))!
@@ -294,7 +293,7 @@ describe('what Docs, ldap-rest and the stack answer (C5, C6)', () => {
   it('a gesture by a person Docs does not know is an error, so that it is delivered again', async () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
-    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: 'nobody.example.net', name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: { sub: 'nobody' }, written_by: 'drive', updated_at: at(1) })).rejects.toBeInstanceOf(DocsError)
+    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: 'nobody.example.net', name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: { sub: 'nobody' }, written_by: 'drive', updated_at: at(1) })).rejects.toBeInstanceOf(DocsError)
   })
 
   it('the client reads no_document as gone and no_user as an error', async () => {
@@ -318,7 +317,7 @@ describe('the instance of a person (C8)', () => {
     await t.pointers.reconcile([{ sub: null, email: 'bob@example.net', instance: 'carol.example.net' }])
     expect(t.stack.sent.some((it) => it.instance === 'carol.example.net')).toBe(false)
     await t.pointers.reconcile([{ sub: null, email: 'bob@example.net', instance: BOB }])
-    expect(t.stack.names(BOB)).toEqual(['A.docs-note'])
+    expect(t.stack.names(BOB)).toEqual(['A.grist'])
   })
 })
 
@@ -328,16 +327,16 @@ describe('names, titles and ids (C9, minors)', () => {
     t.docs.addDoc('B', 'Budget', { accesses: { alice: 'owner' } })
     const rename = (name: string, from: string | undefined, seconds: number) =>
       t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name, metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', from: from ? { id: 'b', instance: ALICE, name: from } : undefined, updated_at: at(seconds) })
-    await rename('Budget (2).docs-note', 'Budget.docs-note', 1)
+    await rename('Budget (2).grist', 'Budget.grist', 1)
     expect(t.docs.docs.get('B')!.title).toBe('Budget')
-    await rename('Budget (2026).docs-note', 'Budget.docs-note', 2)
+    await rename('Budget (2026).grist', 'Budget.grist', 2)
     expect(t.docs.docs.get('B')!.title).toBe('Budget (2026)')
     // The stack counts "(3)", "(12)": the suffix of a folder with many names. A year, or any longer number, is a title
-    await rename('Budget (3).docs-note', 'Budget (2026).docs-note', 3)
+    await rename('Budget (3).grist', 'Budget (2026).grist', 3)
     expect(t.docs.docs.get('B')!.title).toBe('Budget (3)')
-    await rename('Budget (12).docs-note', 'Budget (3).docs-note', 4)
+    await rename('Budget (12).grist', 'Budget (3).grist', 4)
     expect(t.docs.docs.get('B')!.title).toBe('Budget (12)')
-    await rename('Budget (123).docs-note', 'Budget (12).docs-note', 5)
+    await rename('Budget (123).grist', 'Budget (12).grist', 5)
     expect(t.docs.docs.get('B')!.title).toBe('Budget (123)')
   })
 
@@ -347,20 +346,20 @@ describe('names, titles and ids (C9, minors)', () => {
     const rename = (name: string, from: string | undefined, seconds: number) =>
       t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name, metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', from: from ? { id: 'b', instance: ALICE, name: from } : undefined, updated_at: at(seconds) })
     // Renamed from another name to "Plan (12)": that is what the person typed
-    await rename('Plan (12).docs-note', 'Old.docs-note', 1)
+    await rename('Plan (12).grist', 'Old.grist', 1)
     expect(t.docs.docs.get('B')!.title).toBe('Plan (12)')
     // "Plan (12)" and "Plan" in the folder: the stack gives "Plan (12)" to a rename to "Plan", the title is "Plan"
     t.docs.docs.get('B')!.title = 'Plan'
-    await rename('Plan (12).docs-note', 'Plan.docs-note', 2)
+    await rename('Plan (12).grist', 'Plan.grist', 2)
     expect(t.docs.docs.get('B')!.title).toBe('Plan')
     // Without the name before, nothing is known: the name is the title
-    await rename('Plan (7).docs-note', undefined, 3)
+    await rename('Plan (7).grist', undefined, 3)
     expect(t.docs.docs.get('B')!.title).toBe('Plan (7)')
   })
 
   it('an id that is not a safe id is refused, and a path is encoded', async () => {
     const t = setup()
-    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: ALICE, name: 'x.docs-note', metadata: { externalId: '../users/?x=', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).resolves.toBeUndefined()
+    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: ALICE, name: 'x.grist', metadata: { externalId: '../users/?x=', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).resolves.toBeUndefined()
     expect(t.docs.calls).toEqual([])
     const urls: string[] = []
     const docs = createDocsClient({ baseUrl: 'http://docs', token: 't', fetch: (async (url: string) => (urls.push(url), new Response('{"grants":[]}', { status: 200 }))) as unknown as typeof globalThis.fetch })
@@ -371,7 +370,7 @@ describe('names, titles and ids (C9, minors)', () => {
   it('an invalid date of an event is refused at the door', async () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
-    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: ALICE, name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: 'yesterday' })).rejects.toMatchObject({ name: 'MalformedEventError' })
+    await expect(t.emit(DRIVE.fileTrashed, { id: 'f', instance: ALICE, name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: 'yesterday' })).rejects.toMatchObject({ name: 'MalformedEventError' })
   })
 
   it('an e-mail of another person for a new account is acknowledged, not delivered again', async () => {
@@ -387,14 +386,14 @@ describe('the rules the first suite did not check', () => {
   it('the write of the service itself is not taken for a gesture: a reader trash it wrote back loops nowhere', async () => {
     const t = setup()
     t.docs.addDoc('T', 'T', { accesses: { alice: 'owner', bob: 'reader' } })
-    const file = t.stack.put(BOB, { externalId: 'T', name: 'T.docs-note', role: 'reader', trashed: true })
-    await t.emit(DRIVE.fileTrashed, { id: file.fileId, instance: BOB, name: 'T.docs-note', metadata: { externalId: 'T', externalRole: 'reader' }, written_by: 'docs-side-service', actor: { sub: 'bob' }, updated_at: at(1) })
+    const file = t.stack.put(BOB, { externalId: 'T', name: 'T.grist', role: 'reader', trashed: true })
+    await t.emit(DRIVE.fileTrashed, { id: file.fileId, instance: BOB, name: 'T.grist', metadata: { externalId: 'T', externalRole: 'reader' }, written_by: 'grist-side-service', actor: { sub: 'bob' }, updated_at: at(1) })
     expect(t.stack.sent).toEqual([])
     expect(t.docs.calls).toEqual([])
     const proof = t.docs.giveProof('T', 'alice')
-    await t.emit(DRIVE.fileCreated, { id: 'y', instance: ACME, name: 'T.docs-note', metadata: { externalId: 'T' }, drive_id: 'team2', written_by: 'someone-else', creation_proof: proof })
+    await t.emit(DRIVE.fileCreated, { id: 'y', instance: ACME, name: 'T.grist', metadata: { externalId: 'T' }, drive_id: 'team2', written_by: 'someone-else', creation_proof: proof })
     expect(grantsOf(t, 'T')).toHaveLength(0)
-    await t.emit(DRIVE.fileCreated, { id: 'x', instance: ACME, name: 'T.docs-note', metadata: { externalId: 'T' }, drive_id: 'team', written_by: 'docs-side-service', creation_proof: proof })
+    await t.emit(DRIVE.fileCreated, { id: 'x', instance: ACME, name: 'T.grist', metadata: { externalId: 'T' }, drive_id: 'team', written_by: 'grist-side-service', creation_proof: proof })
     expect(grantsOf(t, 'T')).toHaveLength(1)
   })
 
@@ -417,7 +416,7 @@ describe('the rules the first suite did not check', () => {
     const t = setup()
     t.docs.addDoc('W', 'W', { accesses: { alice: 'owner' } })
     t.docs.addGrant('W', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ACME, role: 'editor' })
-    await t.emit(DRIVE.fileMoved, { id: 'w', instance: ACME, name: 'W.docs-note', metadata: { externalId: 'W' }, drive_id: 'team', actor: { sub: 'bob' }, from: { id: 'w', instance: ACME, dir_id: 'a', drive_id: 'team' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'w', instance: ACME, name: 'W.grist', metadata: { externalId: 'W' }, drive_id: 'team', actor: { sub: 'bob' }, from: { id: 'w', instance: ACME, dir_id: 'a', drive_id: 'team' }, updated_at: at(1) })
     expect(t.docs.calls).toEqual([])
     expect(t.stack.sent).toEqual([])
     expect(grantsOf(t, 'W')).toHaveLength(1)
@@ -425,15 +424,16 @@ describe('the rules the first suite did not check', () => {
 
   it('a move of a document that is gone does nothing', async () => {
     const t = setup()
-    await t.emit(DRIVE.fileMoved, { id: 'w', instance: ACME, name: 'W.docs-note', metadata: { externalId: 'GONE' }, drive_id: 'team', actor: { sub: 'alice' }, from: { id: 'w', instance: ALICE, dir_id: 'a', drive_id: '' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'w', instance: ACME, name: 'W.grist', metadata: { externalId: 'GONE' }, drive_id: 'team', actor: { sub: 'alice' }, from: { id: 'w', instance: ALICE, dir_id: 'a', drive_id: '' }, updated_at: at(1) })
     expect(t.stack.sent).toEqual([])
     expect(t.docs.grantsById.size).toBe(0)
   })
 
-  it('the times of the platform are seconds or dates', async () => {
+  it('the time of a group event is the date it gives', async () => {
     const t = setup()
-    await t.emit(PLATFORM.settingsUpdated, { timestamp: 1_764_000_000, payload: { email: 'bob@example.net', language: 'de' } })
-    expect(t.docs.people.get('bob')!.settingsAt).toBe(new Date(1_764_000_000 * 1000).toISOString())
+    const post = vi.spyOn(t.docs, 'postGrantMembers')
+    await t.emit(PLATFORM.groupMemberAdded, { timestamp: '2026-11-27T10:00:00Z', organizationId: 'acme', id: 'rh', members: [{ email: 'bob@example.net', username: 'bob' }] })
+    expect(post.mock.calls[0]?.[2]).toBe('2026-11-27T10:00:00.000Z')
   })
 
   // RV-05, INH-02 (twake-qa of 01/12): a member invited by e-mail, pending or revoked, has no instance
@@ -514,7 +514,7 @@ describe('the rules the first suite did not check', () => {
 
   it('the group events and entry points of a document that is gone do not fail', async () => {
     const t = setup()
-    await expect(t.emit(DOCS.accessCreated, { document_id: 'GONE', sub: 'alice', email: 'alice@example.net', workplace_fqdn: ALICE })).resolves.toBeUndefined()
+    await expect(t.emit(DOCS.accessUpdated, { document_id: 'GONE', sub: 'alice', email: 'alice@example.net', workplace_fqdn: ALICE })).resolves.toBeUndefined()
   })
 })
 
@@ -523,7 +523,7 @@ describe('a member of a drive acts with her own rights, not the owner of the dri
   const onPointer = (type: string, member: string, extra: object = {}) => ({
     id: 'p',
     instance: OWEN,
-    name: 'D.docs-note',
+    name: 'D.grist',
     metadata: { externalId: 'D', externalRole: 'owner' },
     actor: { sub: 'owen' },
     author: { instance: `${member}.example.net`, email: `${member}@example.net` },
@@ -541,14 +541,14 @@ describe('a member of a drive acts with her own rights, not the owner of the dri
 
   it('a member who only reads renames her pointer: the title stays, the name comes back', async () => {
     const t = world({ alice: 'owner', owen: 'editor', bob: 'reader' })
-    await t.emit(DRIVE.fileUpdated, onPointer(DRIVE.fileUpdated, 'bob', { name: 'Mine.docs-note' }))
+    await t.emit(DRIVE.fileUpdated, onPointer(DRIVE.fileUpdated, 'bob', { name: 'Mine.grist' }))
     expect(t.docs.docs.get('D')!.title).toBe('D')
-    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', name: 'D.docs-note' })])
+    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', name: 'D.grist' })])
   })
 
   it('a member who edits renames: the title changes, though Owen only reads', async () => {
     const t = world({ alice: 'owner', owen: 'reader', bob: 'editor' })
-    await t.emit(DRIVE.fileUpdated, onPointer(DRIVE.fileUpdated, 'bob', { name: 'Mine.docs-note' }))
+    await t.emit(DRIVE.fileUpdated, onPointer(DRIVE.fileUpdated, 'bob', { name: 'Mine.grist' }))
     expect(t.docs.docs.get('D')!.title).toBe('Mine')
   })
 
@@ -596,7 +596,7 @@ describe('the author is known by her instance and her e-mail together', () => {
   const forged = (type: string, extra: object = {}) => ({
     id: 'p',
     instance: OWEN,
-    name: 'Mine.docs-note',
+    name: 'Mine.grist',
     metadata: { externalId: 'D', externalRole: 'owner' },
     actor: { sub: 'owen' },
     // The e-mail of bob on the instance of mallory
@@ -618,7 +618,7 @@ describe('the author is known by her instance and her e-mail together', () => {
     const t = world()
     await t.emit(DRIVE.fileUpdated, forged(DRIVE.fileUpdated))
     expect(t.docs.docs.get('D')!.title).toBe('D')
-    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', name: 'D.docs-note' })])
+    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', name: 'D.grist' })])
   })
 
   it('so does a trash, and a move between drives', async () => {
@@ -655,7 +655,7 @@ describe('the review of the second QA lot (30/11)', () => {
     // The key of file c1 already names a copy of another document, by alice
     await t.docs.copy('OTHER', { key: `${ACME}:c1`, sub: 'alice', title: 'Other' })
     // Nina has no account: the copy falls back to the name of alice, owner of S
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'S (copie).docs-note', metadata: { externalId: 'S', externalCopyOf: 'o' }, author: { instance: 'nina.example.net', email: 'nina@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'S (copie).grist', metadata: { externalId: 'S', externalCopyOf: 'o' }, author: { instance: 'nina.example.net', email: 'nina@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: 'c1' })])
   })
 })
@@ -668,7 +668,7 @@ describe('the third twake-qa run (01/12)', () => {
     t.docs.copy = async () => {
       throw new DocsError(403, 'forbidden', 'forbidden', true)
     }
-    await expect(t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'S (2).docs-note', metadata: { externalId: 'S', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).resolves.toBeUndefined()
+    await expect(t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'S (2).grist', metadata: { externalId: 'S', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).resolves.toBeUndefined()
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: 'c2' })])
   })
 
@@ -679,7 +679,7 @@ describe('the third twake-qa run (01/12)', () => {
     t.docs.copy = async () => {
       throw new DocsError(403, 'POST /copies/: 403 <html>Forbidden</html>')
     }
-    await expect(t.emit(DRIVE.fileCopied, { id: 'c3', instance: ALICE, name: 'S (3).docs-note', metadata: { externalId: 'S', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).rejects.toMatchObject({ status: 403 })
+    await expect(t.emit(DRIVE.fileCopied, { id: 'c3', instance: ALICE, name: 'S (3).grist', metadata: { externalId: 'S', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })).rejects.toMatchObject({ status: 403 })
     expect(t.stack.sent).toEqual([])
   })
 })
@@ -693,35 +693,30 @@ describe('the minors of the fuzz of 30/11 (06, 07, 09, 11)', () => {
     expect(t.stack.sent.map((c) => c.instance)).not.toContain('https://alice.example.net')
   })
 
-  it('a date the stack could not read back never goes to Docs: the time of the event does', async () => {
-    for (const timestamp of [1e15, '20260-10-29 11:51:39 UTC']) {
-      const t = setup()
-      const time = '2026-11-27T10:00:00.000Z'
-      await t.routes(PLATFORM.settingsUpdated, { timestamp, payload: { email: 'bob@example.net', language: 'de' } }, time)
-      expect(t.docs.people.get('bob')!.settingsAt, String(timestamp)).toBe(time)
-    }
+  it('a date Grist could not read back never goes to it: the time of the event does', async () => {
+    const t = setup()
+    const post = vi.spyOn(t.docs, 'postGrantMembers')
+    const time = '2026-11-27T10:00:00.000Z'
+    await t.routes(PLATFORM.groupMemberAdded, { timestamp: '20260-10-29 11:51:39 UTC', organizationId: 'acme', id: 'rh', members: [{ email: 'bob@example.net', username: 'bob' }] }, time)
+    expect(post.mock.calls[0]?.[2]).toBe(time)
   })
 
   it('a name cut at 200 keeps no half character and no space before the suffix, and reads back the same', () => {
     for (const title of ['x'.repeat(199) + '😀', 'x'.repeat(198) + ' 😀', 'x'.repeat(199) + ' y']) {
-      const name = pointerName(title, '.docs-note')
-      expect(name, title).not.toMatch(/[\uD800-\uDBFF]\.docs-note$/)
-      expect(name, title).not.toMatch(/\s\.docs-note$/)
-      expect(pointerName(titleOf(name, '.docs-note'), '.docs-note')).toBe(name)
+      const name = pointerName(title, '.grist')
+      expect(name, title).not.toMatch(/[\uD800-\uDBFF]\.grist$/)
+      expect(name, title).not.toMatch(/\s\.grist$/)
+      expect(pointerName(titleOf(name, '.grist'), '.grist')).toBe(name)
     }
   })
 
-  it.each([' ', '\u0085', '\u0000.docs-note', 'a/b.docs-note'])('a refused move of a file named %j gives the pointer back under the title of its document', async (name) => {
+  it.each([' ', '\u0085', '\u0000.grist', 'a/b.grist'])('a refused move of a file named %j gives the pointer back under the title of its document', async (name) => {
     const t = setup()
     t.docs.addDoc('D', 'Plan', { accesses: { alice: 'owner', bob: 'reader' } })
     t.docs.addGrant('D', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ALICE, role: 'editor' })
     await t.emit(DRIVE.fileMoved, { id: 'p2', instance: BOB, name, metadata: { externalId: 'D', externalRole: 'reader' }, author: { instance: BOB, email: 'bob@example.net' }, written_by: 'drive', from: { id: 'p', instance: ALICE, dir_id: 'd', drive_id: 'team' }, updated_at: at(1) })
     const back = t.stack.sent.find((c) => c.op === 'ensure' && c.instance === ALICE)
-    expect(back).toEqual(expect.objectContaining({ name: 'Plan.docs-note' }))
-  })
-
-  it('a language named like a property of every object maps to nothing, __proto__ included', () => {
-    expect(buildLanguageMapper({})('__proto__')).toBe(null)
+    expect(back).toEqual(expect.objectContaining({ name: 'Plan.grist' }))
   })
 })
 
@@ -732,8 +727,8 @@ describe('the date of a rename to the present title (fuzz of 30/11, 08)', () => 
     const rename = (name: string, from: string, seconds: number) =>
       t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name, metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', from: { id: 'b', instance: ALICE, name: from }, updated_at: at(seconds) })
     // At 5 s the pointer is named back to the title, delivered first; the rename of 2 s comes after
-    await rename('Budget.docs-note', 'Old.docs-note', 5)
-    await rename('Old.docs-note', 'Budget.docs-note', 2)
+    await rename('Budget.grist', 'Old.grist', 5)
+    await rename('Old.grist', 'Budget.grist', 2)
     expect(t.docs.docs.get('B')!.title).toBe('Budget')
   })
 })
@@ -870,7 +865,7 @@ describe('a move Docs cannot prove yet, from end to end (review of a86d5c5)', ()
     // Recent gestures: a move Docs cannot prove yet is tried again only while it is young
     const base = Date.now() - 5_000
     const move = (from: string, to: string, seconds: number) =>
-      t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.docs-note', metadata: { externalId: 'D' }, drive_id: to, drive_name: to, from: { id: 'p', instance: ACME, dir_id: `${from}-root`, drive_id: from }, written_by: 'drive', updated_at: new Date(base + seconds * 1000).toISOString() })
+      t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.grist', metadata: { externalId: 'D' }, drive_id: to, drive_name: to, from: { id: 'p', instance: ACME, dir_id: `${from}-root`, drive_id: from }, written_by: 'drive', updated_at: new Date(base + seconds * 1000).toISOString() })
     // t3 (y -> z) delivered before t1 (x -> y): nothing proves y yet
     await expect(move('y', 'z', 3)).rejects.toMatchObject({ status: 403, reason: 'unproven' })
     expect(t.docs.calls.filter((c) => c.startsWith('gesture:move'))).toHaveLength(1)
@@ -884,7 +879,7 @@ describe('a move Docs cannot prove yet, from end to end (review of a86d5c5)', ()
 
 describe('a move Docs cannot prove yet holds a slot of the queue ten seconds at most (reviews of a7a383b and 1cec1df)', () => {
   const unprovenMove = (t: ReturnType<typeof setup>, msAgo: number) =>
-    t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.docs-note', metadata: { externalId: 'D' }, drive_id: 'z', drive_name: 'Z', from: { id: 'p', instance: ACME, dir_id: 'y-root', drive_id: 'y' }, written_by: 'drive', updated_at: new Date(Date.now() - msAgo).toISOString() })
+    t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.grist', metadata: { externalId: 'D' }, drive_id: 'z', drive_name: 'Z', from: { id: 'p', instance: ACME, dir_id: 'y-root', drive_id: 'y' }, written_by: 'drive', updated_at: new Date(Date.now() - msAgo).toISOString() })
   const world = () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
@@ -904,7 +899,7 @@ describe('a move Docs cannot prove yet holds a slot of the queue ten seconds at 
     try {
       const t = world()
       const gesture = new Date(start - 300_000).toISOString()
-      const move = () => t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.docs-note', metadata: { externalId: 'D' }, drive_id: 'z', drive_name: 'Z', from: { id: 'p', instance: ACME, dir_id: 'y-root', drive_id: 'y' }, written_by: 'drive', updated_at: gesture })
+      const move = () => t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'D.grist', metadata: { externalId: 'D' }, drive_id: 'z', drive_name: 'Z', from: { id: 'p', instance: ACME, dir_id: 'y-root', drive_id: 'y' }, written_by: 'drive', updated_at: gesture })
       await expect(move()).rejects.toMatchObject({ reason: 'unproven' })
       vi.setSystemTime(start + 5_000)
       await expect(move()).rejects.toMatchObject({ reason: 'unproven' })
@@ -930,7 +925,7 @@ describe('an author the stack names without an e-mail (review of #11, 30/11)', (
   it('is no malformed event: her trash is refused and the pointer comes back', async () => {
     const t = setup()
     t.docs.addDoc('D', 'Plan', { accesses: { alice: 'owner', bob: 'owner' } })
-    await t.emit(DRIVE.fileTrashed, { id: 'p', instance: ACME, name: 'Plan.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, author: unnamed, drive_id: 'team', trashed: true, updated_at: at(1) })
+    await t.emit(DRIVE.fileTrashed, { id: 'p', instance: ACME, name: 'Plan.grist', metadata: { externalId: 'D', externalRole: 'owner' }, author: unnamed, drive_id: 'team', trashed: true, updated_at: at(1) })
     expect(t.docs.docs.get('D')!.deleted).toBe(false)
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'restore', fileId: 'p' })])
   })
@@ -939,7 +934,7 @@ describe('an author the stack names without an e-mail (review of #11, 30/11)', (
     const t = setup()
     t.docs.addDoc('IN', 'In', { accesses: { alice: 'owner' } })
     t.docs.addGrant('IN', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ACME, role: 'editor' })
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).docs-note', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: unnamed, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).grist', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: unnamed, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     expect(t.docs.copies.size).toBe(0)
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: 'c1' })])
   })
@@ -964,16 +959,9 @@ describe('the fuzz of 30/11', () => {
     // The file c1 of acme was copied from R first: its key names the copy of R
     await t.docs.copy('R', { key: `${ACME}:c1`, sub: 'alice', title: 'R' })
     const copyOfR = [...t.docs.docs.keys()].find((id) => id.startsWith('R-copy'))!
-    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).docs-note', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: BOB, email: 'bob@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c1', instance: ACME, name: 'In (copie).grist', metadata: { externalId: 'IN', externalCopyOf: 'o' }, author: { instance: BOB, email: 'bob@example.net' }, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     expect(grantsOf(t, copyOfR)).toEqual([])
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: 'c1' })])
-  })
-
-  it('a language named like a property of every object maps to nothing', () => {
-    const map = buildLanguageMapper({})
-    expect(map('constructor')).toBe(null)
-    expect(map('toString-FR')).toBe(null)
-    expect(map('fr')).toBe('fr-fr')
   })
 })
 
@@ -995,15 +983,15 @@ describe('the QA run of 30/11', () => {
   it('a rename to the bare suffix keeps the title, and the pointer gets its name back (REN-03)', async () => {
     const t = setup()
     t.docs.addDoc('B', 'Budget', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name: '.docs-note', metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', from: { id: 'b', instance: ALICE, name: 'Budget.docs-note' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name: '.grist', metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', from: { id: 'b', instance: ALICE, name: 'Budget.grist' }, updated_at: at(1) })
     expect(t.docs.docs.get('B')!.title).toBe('Budget')
-    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', instance: ALICE, fileId: 'b', name: 'Budget.docs-note' })])
+    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', instance: ALICE, fileId: 'b', name: 'Budget.grist' })])
   })
 
   it('a rename to the bare suffix with no name before gives the default title', async () => {
     const t = setup()
     t.docs.addDoc('B', 'Budget', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name: '.docs-note', metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileUpdated, { id: 'b', instance: ALICE, name: '.grist', metadata: { externalId: 'B', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })
     expect(t.docs.docs.get('B')!.title).toBe('Sans titre')
   })
 })
@@ -1016,7 +1004,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     const apply = vi.spyOn(t.docs, 'applyGesture')
-    await t.emit(DRIVE.fileMoved, { id: 'p', instance: ALICE, name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ALICE, dir_id: 'a' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'p', instance: ALICE, name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ALICE, dir_id: 'a' }, updated_at: at(1) })
     expect(apply).toHaveBeenCalledWith('D', expect.objectContaining({ field: 'move', sub: owner.sub, ownerInstance: ALICE, ownerEmail: owner.email }))
     expect(grantsOf(t, 'D')).toEqual([expect.objectContaining({ source_id: 'team' })])
   })
@@ -1026,7 +1014,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     const apply = vi.spyOn(t.docs, 'applyGesture')
-    await t.emit(DRIVE.fileMoved, { id: 'p2', instance: BOB, name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ALICE, dir_id: 'a', actor: owner }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'p2', instance: BOB, name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ALICE, dir_id: 'a', actor: owner }, updated_at: at(1) })
     expect(apply).toHaveBeenCalledWith('D', expect.objectContaining({ ownerInstance: ALICE, ownerEmail: owner.email }))
     expect(grantsOf(t, 'D')).toEqual([expect.objectContaining({ source_id: 'team', owner_instance: BOB })])
     expect(t.stack.sent.filter((c) => c.instance === ALICE)).toEqual([])
@@ -1038,7 +1026,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     t.docs.addDoc('D', 'D', { accesses: { bob: 'owner' } })
     const apply = vi.spyOn(t.docs, 'applyGesture')
     const bob = { sub: 'bob-oidc', email: 'bob@example.net' }
-    await t.emit(DRIVE.fileMoved, { id: 'p2', instance: BOB, name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: bob, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ACME, dir_id: 'a' }, updated_at: at(1) })
+    await t.emit(DRIVE.fileMoved, { id: 'p2', instance: BOB, name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: bob, drive_id: 'team', drive_name: 'Team', written_by: 'drive', from: { id: 'p', instance: ACME, dir_id: 'a' }, updated_at: at(1) })
     expect(apply).toHaveBeenCalledWith('D', expect.objectContaining({ ownerInstance: BOB, ownerEmail: bob.email }))
     expect(grantsOf(t, 'D')).toEqual([expect.objectContaining({ source_id: 'team', owner_instance: BOB })])
   })
@@ -1047,7 +1035,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner', bob: 'owner' } })
     const apply = vi.spyOn(t.docs, 'applyGesture')
-    await t.emit(DRIVE.fileTrashed, { id: 'p', instance: ALICE, name: 'D.docs-note', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, author: { instance: BOB, email: 'bob@example.net' }, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileTrashed, { id: 'p', instance: ALICE, name: 'D.grist', metadata: { externalId: 'D', externalRole: 'owner' }, actor: owner, author: { instance: BOB, email: 'bob@example.net' }, written_by: 'drive', updated_at: at(1) })
     expect(apply).toHaveBeenCalledTimes(1)
     expect(apply.mock.calls[0]![1]).not.toHaveProperty('ownerInstance')
     expect(apply.mock.calls[0]![1]).not.toHaveProperty('ownerEmail')
@@ -1058,12 +1046,12 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner', bob: 'owner' } })
     t.docs.addGrant('D', { source_kind: 'shared_drive', source_id: 'team', owner_instance: ALICE, role: 'editor' })
     const copy = vi.spyOn(t.docs, 'copy')
-    await t.emit(DRIVE.fileCopied, { id: 'c', instance: ALICE, name: 'D (copie).docs-note', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c', instance: ALICE, name: 'D (copie).grist', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, drive_id: 'team', drive_name: 'Team', written_by: 'drive', updated_at: at(1) })
     expect(copy).toHaveBeenCalledWith('D', expect.objectContaining({ sub: owner.sub, ownerInstance: ALICE, ownerEmail: owner.email }))
     const made = [...t.docs.docs.keys()].find((id) => id.startsWith('D-copy'))!
     expect(t.docs.roleOf(made, 'alice')).toBe('owner')
     copy.mockClear()
-    await t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'D (copie).docs-note', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, author: { instance: BOB, email: 'bob@example.net' }, written_by: 'drive', updated_at: at(2) })
+    await t.emit(DRIVE.fileCopied, { id: 'c2', instance: ALICE, name: 'D (copie).grist', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, author: { instance: BOB, email: 'bob@example.net' }, written_by: 'drive', updated_at: at(2) })
     expect(copy).toHaveBeenCalledTimes(1)
     expect(copy.mock.calls[0]![1]).not.toHaveProperty('ownerInstance')
   })
@@ -1071,7 +1059,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
   it('a copy of the owner in her own files is made', async () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
-    await t.emit(DRIVE.fileCopied, { id: 'c', instance: ALICE, name: 'D (copie).docs-note', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCopied, { id: 'c', instance: ALICE, name: 'D (copie).grist', metadata: { externalId: 'D', externalCopyOf: 'o' }, actor: owner, written_by: 'drive', updated_at: at(1) })
     expect([...t.docs.docs.keys()].filter((id) => id.startsWith('D-copy'))).toHaveLength(1)
     expect(t.stack.sent).not.toContainEqual(expect.objectContaining({ op: 'trash' }))
   })
@@ -1082,7 +1070,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     const read = vi.spyOn(t.docs, 'entryPoints')
     const renamed = { sub: owner.sub, email: 'alice.alias@example.org' }
-    await t.emit(DRIVE.fileCreated, { id: 'u', instance: ALICE, name: 'D.docs-note', metadata: { externalId: 'D' }, actor: renamed, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCreated, { id: 'u', instance: ALICE, name: 'D.grist', metadata: { externalId: 'D' }, actor: renamed, written_by: 'drive', updated_at: at(1) })
     expect(read).toHaveBeenCalledWith([], 'D', [ALICE])
     expect(t.stack.sent).toContainEqual(expect.objectContaining({ op: 'ensure', instance: ALICE, externalId: 'D' }))
   })
@@ -1095,13 +1083,21 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     expect(bodies).toEqual([{ instances: [ALICE], within: 'D' }, { people: ['bob'] }])
   })
 
-  it('the client names the person by her instance as well as her sub', async () => {
-    const headers: Headers[] = []
-    // As fetch does: a header that is no Latin-1 throws
-    const docs = createDocsClient({ baseUrl: 'http://docs', token: 't', fetch: (async (_url: string, init: { headers: Record<string, string> }) => (headers.push(new Headers(init.headers)), new Response('{"id":"D","title":"D","user_role":"owner","deleted_at":null}', { status: 200 }))) as unknown as typeof globalThis.fetch })
-    await docs.getDocument({ sub: owner.sub, instance: ALICE }, 'D')
-    await docs.getDocument({ sub: owner.sub }, 'D')
-    expect(headers.map((h) => [h.get('X-User-Sub'), h.get('X-User-Instance')])).toEqual([[owner.sub, ALICE], [owner.sub, null]])
+  it('the client finds the role of a person in the people of the document, by her instance, else her sub', async () => {
+    const urls: string[] = []
+    const info = { id: 'D', title: 'D', deleted: false, accessors: [{ sub: 'other-sub', email: 'a@example.net', workplace_fqdn: ALICE, role: 'owner' }, { sub: 'bob', email: 'b@example.net', workplace_fqdn: null, role: 'reader' }] }
+    const docs = createDocsClient({ baseUrl: 'http://grist', token: 't', fetch: (async (url: string) => (urls.push(url), new Response(JSON.stringify(info), { status: 200 }))) as unknown as typeof globalThis.fetch })
+    expect((await docs.getDocument({ sub: owner.sub, instance: ALICE }, 'D')).userRole).toBe('owner')
+    expect((await docs.getDocument({ sub: 'bob' }, 'D')).userRole).toBe('reader')
+    await expect(docs.getDocument({ sub: 'carol' }, 'D')).rejects.toMatchObject({ status: 403 })
+    expect(urls[0]).toBe('http://grist/twake/documents/D/')
+  })
+
+  it('the client gives no role when two accounts of the document share the instance, and reads one given as a url', async () => {
+    const info = { id: 'D', title: 'D', deleted: false, accessors: [{ sub: 'a1', email: 'a@example.net', workplace_fqdn: ALICE, role: 'owner' }, { sub: 'a2', email: 'a2@example.net', workplace_fqdn: `http://${ALICE}`, role: 'reader' }, { sub: 'bob', email: 'b@example.net', workplace_fqdn: `http://${BOB}/`, role: 'editor' }] }
+    const docs = createDocsClient({ baseUrl: 'http://grist', token: 't', fetch: (async () => new Response(JSON.stringify(info), { status: 200 })) as unknown as typeof globalThis.fetch })
+    await expect(docs.getDocument({ sub: 'x', instance: ALICE }, 'D')).rejects.toMatchObject({ status: 403, reason: 'no_access' })
+    expect((await docs.getDocument({ sub: 'x', instance: BOB.toUpperCase() }, 'D')).userRole).toBe('editor')
   })
 
   // The e-mail of the settings of the instance is the person's to write: in a header, "a@例え.jp" makes fetch throw
@@ -1109,7 +1105,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     const t = setup()
     t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     const read = vi.spyOn(t.docs, 'getDocument')
-    await t.emit(DRIVE.fileCreated, { id: 'u', instance: ALICE, name: 'D.docs-note', metadata: { externalId: 'D' }, actor: { sub: owner.sub, email: 'a@例え.jp' }, written_by: 'drive', updated_at: at(1) })
+    await t.emit(DRIVE.fileCreated, { id: 'u', instance: ALICE, name: 'D.grist', metadata: { externalId: 'D' }, actor: { sub: owner.sub, email: 'a@例え.jp' }, written_by: 'drive', updated_at: at(1) })
     expect(read).toHaveBeenCalledWith({ sub: owner.sub, instance: ALICE }, 'D')
     expect(t.stack.sent).toContainEqual(expect.objectContaining({ op: 'ensure', instance: ALICE, externalId: 'D' }))
   })
@@ -1125,30 +1121,37 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
 
 // Another app may write pointers in Drive too: the service commands nothing on them, whatever the gesture
 describe('the pointers of another app are not the service’s', () => {
-  const GRIST = 'application/vnd.twake.grist'
-  const other = { instance: ALICE, name: 'Budget.grist', mime: GRIST, metadata: { externalId: 'G', externalRole: 'owner' }, actor: { sub: 'alice', email: 'alice@example.net' }, written_by: 'drive', updated_at: at(1) }
+  const DOCS_MIME = 'application/vnd.twake.docs'
+  const other = { instance: ALICE, name: 'Plan.docs-note', mime: DOCS_MIME, metadata: { externalId: 'D', externalRole: 'owner' }, actor: { sub: 'alice', email: 'alice@example.net' }, written_by: 'drive', updated_at: at(1) }
 
   it('a copy of one in her own files is left alone', async () => {
     const t = setup()
-    t.docs.addDoc('G', 'G', { accesses: { alice: 'owner' } })
+    t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     await t.emit(DRIVE.fileCopied, { ...other, id: 'c', metadata: { ...other.metadata, externalCopyOf: 'o' } })
     expect(t.stack.sent).toEqual([])
     expect(t.docs.calls).toEqual([])
   })
 
-  it('a pointer of Docs, named by its type, is still handled', async () => {
+  it('a file that names no type is not a pointer of the service, even with an externalId', async () => {
     const t = setup()
-    t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
-    const docs = { ...other, name: 'D.docs-note', mime: 'application/vnd.twake.docs', metadata: { externalId: 'D', externalRole: 'owner' } }
-    await t.emit(DRIVE.fileTrashed, { ...docs, id: 'p' })
-    expect(t.docs.docs.get('D')!.deleted).toBe(true)
-    await t.emit(DRIVE.fileCopied, { ...docs, id: 'c', name: 'D (copie).docs-note', metadata: { externalId: 'D', externalCopyOf: 'o' }, updated_at: at(2) })
+    await t.emit(DRIVE.fileCopied, { ...other, mime: undefined, id: 'c', metadata: { externalId: 'D', externalCopyOf: 'o' } })
+    expect(t.stack.sent).toEqual([])
+    expect(t.docs.calls).toEqual([])
+  })
+
+  it('a pointer of Grist, named by its type, is handled', async () => {
+    const t = setup()
+    t.docs.addDoc('G', 'G', { accesses: { alice: 'owner' } })
+    const grist = { ...other, name: 'G.grist', mime: options.mime, metadata: { externalId: 'G', externalRole: 'owner' } }
+    await t.emit(DRIVE.fileTrashed, { ...grist, id: 'p' })
+    expect(t.docs.docs.get('G')!.deleted).toBe(true)
+    await t.emit(DRIVE.fileCopied, { ...grist, id: 'c', name: 'G (copie).grist', metadata: { externalId: 'G', externalCopyOf: 'o' }, updated_at: at(2) })
     expect(t.docs.copies.size).toBe(1)
   })
 
   it.each([DRIVE.fileCreated, DRIVE.fileUpdated, DRIVE.fileTrashed, DRIVE.fileRestored, DRIVE.fileMoved])('%s of one changes nothing', async (type) => {
     const t = setup()
-    t.docs.addDoc('G', 'G', { accesses: { alice: 'owner' } })
+    t.docs.addDoc('D', 'D', { accesses: { alice: 'owner' } })
     await t.emit(type, { ...other, id: 'p', drive_id: 'team', from: { id: 'p', instance: BOB, dir_id: 'a', actor: { sub: 'bob' } } })
     expect(t.stack.sent).toEqual([])
     expect(t.docs.calls).toEqual([])

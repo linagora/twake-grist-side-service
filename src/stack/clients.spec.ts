@@ -11,9 +11,9 @@ describe('the stack client', () => {
     const published: { exchange: string; routingKey: string; message: Record<string, unknown> }[] = []
     const stack = createStack({
       publisher: { publish: async (exchange, routingKey, message) => void published.push({ exchange, routingKey, message }) },
-      app: 'docs-side-service',
-      mime: 'application/vnd.twake.docs',
-      folder: 'Docs',
+      app: 'grist-side-service',
+      mime: 'application/vnd.twake.grist',
+      folder: 'Grist',
       batchSize: 2
     })
     const item = (instance: string) => ({ op: 'remove' as const, instance, externalId: 'd', asOf: '2026-11-27T10:00:00Z' })
@@ -22,7 +22,7 @@ describe('the stack client', () => {
       ['drive', 'drive.pointer.batch', 2],
       ['drive', 'drive.pointer.batch', 1]
     ])
-    expect(published[0]?.message).toMatchObject({ app: 'docs-side-service', mime: 'application/vnd.twake.docs', folder: 'Docs' })
+    expect(published[0]?.message).toMatchObject({ app: 'grist-side-service', mime: 'application/vnd.twake.grist', folder: 'Grist' })
     published.length = 0
     await stack.describe('acme.example.net:4660', 'team')
     expect(published).toEqual([{ exchange: 'drive', routingKey: 'drive.sharing.describe', message: { instance: 'acme.example.net:4660', sharing_id: 'team' } }])
@@ -113,7 +113,7 @@ describe('the Docs client', () => {
 })
 
 describe('the directory', () => {
-  const ldapRestHmac = { serviceId: 'docs-side-service', secret: 'a-secret-of-at-least-thirty-two-chars' }
+  const ldapRestHmac = { serviceId: 'grist-side-service', secret: 'a-secret-of-at-least-thirty-two-chars' }
 
   afterEach(() => vi.useRealTimers())
 
@@ -153,7 +153,7 @@ describe('the directory', () => {
     await directory.groupMembers('acme', 'r&d')
     const signed = 'GET|/api/v1/organizations/acme/groups/r%26d/members?limit=1000&page=1|1765000000000|'
     const signature = createHmac('sha256', ldapRestHmac.secret).update(signed).digest('hex')
-    expect(authorizations).toEqual([`HMAC-SHA256 docs-side-service:1765000000000:${signature}`])
+    expect(authorizations).toEqual([`HMAC-SHA256 grist-side-service:1765000000000:${signature}`])
   })
 
   it('says whether a group lies in the organization, and has no answer when ldap-rest has none', async () => {

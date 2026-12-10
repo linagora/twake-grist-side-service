@@ -6,10 +6,10 @@ const schema = z.object({
   RABBITMQ_URL: z.string().min(1),
   RABBITMQ_PREFETCH: positiveInt.default(4),
 
-  /** Base URL of the Docs backend, reached directly, never through its front */
-  DOCS_URL: z.string().url(),
-  /** One of the SERVER_TO_SERVER_API_TOKENS of Docs */
-  DOCS_TOKEN: z.string().min(1),
+  /** Base URL of Grist, reached directly: its /twake/ routes are not published */
+  GRIST_URL: z.string().url(),
+  /** The TWAKE_ADMIN_TOKEN of the twake extension of Grist */
+  GRIST_TOKEN: z.string().min(1),
 
   /** ldap-rest, for the members of the organization groups (its API prefix included) */
   LDAP_REST_URL: z.string().url(),
@@ -26,15 +26,12 @@ const schema = z.object({
   BATCH_SIZE: positiveInt.max(200).default(200),
 
   /** Slug written in the cozyMetadata of the pointers: our own writes */
-  APP_SLUG: z.string().min(1).default('docs-side-service'),
+  APP_SLUG: z.string().min(1).default('grist-side-service'),
   /** Suffix of the pointer files and their MIME type, the intent type of Drive */
-  POINTER_SUFFIX: z.string().min(1).default('.docs-note'),
-  POINTER_MIME: z.string().min(1).default('application/vnd.twake.docs'),
+  POINTER_SUFFIX: z.string().min(1).default('.grist'),
+  POINTER_MIME: z.string().min(1).default('application/vnd.twake.grist'),
   /** Folder at the root of a Drive where the pointers of a person land */
-  POINTER_FOLDER: z.string().min(1).default('Docs'),
-
-  /** Workplace language codes to Docs ones, JSON object, over the defaults */
-  LANGUAGE_MAP_OVERRIDES: z.string().default('{}'),
+  POINTER_FOLDER: z.string().min(1).default('Grist'),
 
   /** The resynchronisation runs this long after startup, then at this interval; 0 disables it */
   RESYNC_START_DELAY_SECONDS: z.coerce.number().int().nonnegative().default(60),

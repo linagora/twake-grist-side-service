@@ -32,7 +32,7 @@ const RANK: Record<Role, number> = { reader: 1, commenter: 2, editor: 3, adminis
  */
 export class FakeDocs implements Docs {
   docs = new Map<string, FakeDoc>()
-  people = new Map<string, { email: string; workplace_fqdn: string | null; language?: string; settingsAt?: string }>()
+  people = new Map<string, { email: string; workplace_fqdn: string | null }>()
   grantsById = new Map<string, FakeGrant>()
   gestures = new Map<string, Partial<Record<'trash' | 'title' | 'move', string>>>()
   proofs = new Map<string, { proof: string; creator: string }>()
@@ -334,16 +334,6 @@ export class FakeDocs implements Docs {
     const created = !this.people.has(user.sub)
     this.people.set(user.sub, { ...this.people.get(user.sub), email: user.email, workplace_fqdn: user.workplaceFqdn ?? null })
     return { id: user.sub, created }
-  }
-
-  async putUserSettings(settings: { email: string; language?: string | null; updatedAt?: string }) {
-    this.calls.push(`settings:${settings.email}:${settings.language ?? ''}`)
-    const sub = this.subOf(settings.email)
-    const user = sub ? this.people.get(sub) : undefined
-    if (!user || (user.settingsAt && settings.updatedAt && settings.updatedAt < user.settingsAt)) return { applied: false }
-    if (settings.language) user.language = settings.language
-    user.settingsAt = settings.updatedAt
-    return { applied: true }
   }
 
   private requireUser(sub: string) {

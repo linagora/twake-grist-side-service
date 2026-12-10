@@ -17,7 +17,7 @@ import { createStack } from './stack/commands.ts'
 const main = async () => {
   const config = loadConfig()
   const logger = pino({ level: config.LOG_LEVEL })
-  const docs = createDocsClient({ baseUrl: config.DOCS_URL, token: config.DOCS_TOKEN })
+  const docs = createDocsClient({ baseUrl: config.GRIST_URL, token: config.GRIST_TOKEN })
   const directory = createDirectory({
     ldapRestUrl: config.LDAP_REST_URL,
     ldapRestHmac: { serviceId: config.LDAP_REST_HMAC_SERVICE_ID, secret: config.LDAP_REST_HMAC_SECRET },
@@ -47,13 +47,7 @@ const main = async () => {
   const routes = {
     ...docsRoutes({ docs, pointers, grants, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
-    ...platformRoutes({
-      docs,
-      pointers,
-      grants,
-      languageOverrides: JSON.parse(config.LANGUAGE_MAP_OVERRIDES) as Record<string, string>,
-      logger
-    })
+    ...platformRoutes({ docs, pointers, grants, logger })
   }
   const router = createRouter(routes, logger, (type, outcome) => {
     if (outcome !== 'handled') logger.info({ type, outcome }, 'event outcome')
