@@ -60,7 +60,7 @@ export const parseIncoming = (message: unknown, delivery: Delivery): Incoming =>
     if (e.type !== properties.routingKey) {
       throw new MalformedEventError(`${properties.exchange}/${properties.routingKey}: the event says it is a ${e.type}`)
     }
-    if (/^com\.twake\.(docs|drive)\./.test(e.type) && properties.exchange !== 'activity') {
+    if (/^com\.twake\.(grist|drive)\./.test(e.type) && properties.exchange !== 'activity') {
       throw new MalformedEventError(`${properties.exchange}/${properties.routingKey}: an activity event on another exchange`)
     }
     return { source: e.source, id: e.id, type: e.type, payload: e.data, actor: e.twakeactor, time: e.time }

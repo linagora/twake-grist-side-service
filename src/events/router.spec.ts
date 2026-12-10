@@ -7,12 +7,12 @@ import { createRouter } from './router.ts'
 
 const silentLogger = pino({ level: 'silent' })
 
-const CREATED = 'com.twake.docs.document.created.v1'
+const CREATED = 'com.twake.grist.document.created.v1'
 
 const event = (id: string, type = CREATED) => ({
   specversion: '1.0',
   id,
-  source: 'twake://docs',
+  source: 'twake://grist',
   type,
   time: '2026-11-24T10:00:00Z',
   twakeactor: 'alice',
@@ -24,7 +24,7 @@ const activity = (type: string) => ({ exchange: 'activity', routingKey: type })
 describe('parseIncoming', () => {
   it('reads a CloudEvent, with its time', () => {
     const parsed = parseIncoming(event('e1'), activity(CREATED))
-    expect(parsed).toMatchObject({ source: 'twake://docs', id: 'e1', actor: 'alice', time: '2026-11-24T10:00:00Z', payload: { id: 'A' } })
+    expect(parsed).toMatchObject({ source: 'twake://grist', id: 'e1', actor: 'alice', time: '2026-11-24T10:00:00Z', payload: { id: 'A' } })
   })
   it('reads a platform message by its message id and routing key', () => {
     const parsed = parseIncoming({ twakeId: 'bob' }, { exchange: 'auth', routingKey: 'user.created', messageId: 'm1' })
@@ -39,7 +39,7 @@ describe('parseIncoming', () => {
   })
   it('reads a message replayed on the queue of the service by what it says it came in by', () => {
     const MOVED = 'com.twake.drive.file.moved.v1'
-    const replayed = { exchange: '', routingKey: 'twake-docs-side-service', headers: { 'x-replayed-from': `activity/${MOVED}` } }
+    const replayed = { exchange: '', routingKey: 'twake-grist-side-service', headers: { 'x-replayed-from': `activity/${MOVED}` } }
     expect(parseIncoming(event('e1', MOVED), replayed)).toMatchObject({ type: MOVED, id: 'e1' })
     expect(parseIncoming({ twakeId: 'bob' }, { ...replayed, messageId: 'm1', headers: { 'x-replayed-from': 'auth/user.created' } })).toMatchObject({ type: 'user.created', id: 'm1' })
     // The rules of C10 stay: the type is the routing key it came in by, and the exchange the one of its family
@@ -66,19 +66,19 @@ describe('router', () => {
     expect(await router.handle(event('e1'), activity(CREATED))).toBe('handled')
     // No inbox: a redelivery runs again, the handlers are idempotent
     expect(await router.handle(event('e1'), activity(CREATED))).toBe('handled')
-    expect(await router.handle(event('e2', 'com.twake.docs.unknown.v1'), activity('com.twake.docs.unknown.v1'))).toBe('unrouted')
+    expect(await router.handle(event('e2', 'com.twake.grist.unknown.v1'), activity('com.twake.grist.unknown.v1'))).toBe('unrouted')
     expect(seen).toEqual(['e1', 'e1'])
     expect(outcomes).toEqual(['handled', 'handled', 'unrouted'])
   })
 
   it('throws a failure back to the queue, and sends a malformed event to the dead letter queue at once', async () => {
     let attempts = 0
-    const UPDATED = 'com.twake.docs.document.updated.v1'
+    const UPDATED = 'com.twake.grist.document.updated.v1'
     const router = createRouter(
       {
         [CREATED]: async () => {
           attempts++
-          throw new Error('Docs is down')
+          throw new Error('Grist is down')
         },
         [UPDATED]: async () => {
           throw new MalformedEventError('bad payload')
@@ -86,15 +86,15 @@ describe('router', () => {
       },
       silentLogger
     )
-    await expect(router.handle(event('e1'), activity(CREATED))).rejects.toThrow('Docs is down')
-    await expect(router.handle(event('e1'), activity(CREATED))).rejects.toThrow('Docs is down')
+    await expect(router.handle(event('e1'), activity(CREATED))).rejects.toThrow('Grist is down')
+    await expect(router.handle(event('e1'), activity(CREATED))).rejects.toThrow('Grist is down')
     expect(attempts).toBe(2)
     await expect(router.handle(event('e3', UPDATED), activity(UPDATED))).rejects.toBeInstanceOf(DeadLetterError)
     await expect(router.handle({ nope: true }, activity(CREATED))).rejects.toBeInstanceOf(DeadLetterError)
   })
 
-  it('a refusal of Docs on the content of a request is final: dead lettered at once, never tried again', async () => {
-    const UPDATED = 'com.twake.docs.document.updated.v1'
+  it('a refusal of Grist on the content of a request is final: dead lettered at once, never tried again', async () => {
+    const UPDATED = 'com.twake.grist.document.updated.v1'
     const outcomes: string[] = []
     const router = createRouter(
       {
@@ -102,7 +102,7 @@ describe('router', () => {
           throw new DocsError(400, 'POST /x: 400 {"title":["This field may not be blank."]}', undefined, true)
         },
         [UPDATED]: async () => {
-          throw new DocsError(503, 'Docs is down')
+          throw new DocsError(503, 'Grist is down')
         }
       },
       silentLogger,

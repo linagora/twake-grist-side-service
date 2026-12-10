@@ -10,7 +10,7 @@ export interface Connection {
  * One resynchronisation for a scheduled job: connect to publish, run, close.
  * The exit code is 1 when a part failed, so that the job shows it. The close
  * is bounded: a broker connection that does not close must not keep the job
- * alive once its pass is done (seen on docs-drive, 9 minutes after the pass).
+ * alive once its pass is done.
  */
 export const runOnce = async (deps: {
   resync: Resync

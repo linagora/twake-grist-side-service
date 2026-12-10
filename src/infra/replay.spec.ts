@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { originOf, replay, type DeadMessage } from './replay.ts'
 
-const QUEUE = 'twake-docs-side-service'
+const QUEUE = 'twake-grist-side-service'
 const dead = (headers: Record<string, unknown>, state: { acked: boolean; requeued: boolean }, messageId?: string, body = '{}'): DeadMessage => ({
   body: Buffer.from(body),
   headers,

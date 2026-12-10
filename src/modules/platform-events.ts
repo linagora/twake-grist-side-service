@@ -8,7 +8,6 @@ import { DocsError } from '../product/port.ts'
 import { parse } from './docs-events.ts'
 import { driveMemberList, groupDocId, hostOf, touched, type Grants } from './grants/grants.ts'
 import type { Pointers, Who } from './pointers/reconcile.ts'
-import { buildLanguageMapper } from './settings/language.ts'
 
 /** `user.created` on the auth exchange (ADR 057). */
 const userCreated = z.object({
@@ -18,15 +17,6 @@ const userCreated = z.object({
   organizationId: z.string().optional(),
   // Not in the contract today (ADR 057): twakeId is the uid, the sub of the SSO
   sub: z.string().optional()
-})
-
-const settingsUpdated = z.object({
-  timestamp: z.union([z.number(), z.string()]).optional(),
-  payload: z.object({
-    email: z.string().email(),
-    language: z.string().optional().nullable(),
-    timezone: z.string().optional().nullable()
-  })
 })
 
 const groupMember = z.object({ username: z.string().optional(), email: z.string().min(1), workplaceFqdn: z.string().optional() })
@@ -67,11 +57,9 @@ export const platformRoutes = (deps: {
   docs: Docs
   pointers: Pointers
   grants: Grants
-  languageOverrides: Record<string, string>
   logger: Logger
 }): Record<string, Handler> => {
   const { docs, pointers, grants, logger } = deps
-  const mapLanguage = buildLanguageMapper(deps.languageOverrides)
 
   /** Members added to or removed from every grant of a source, then their pointers. */
   const changeMembers = async (source: { kind: string; id: string }, change: { add: Member[]; remove: Member[] }, at: string, also: Who[] = []) => {
@@ -127,17 +115,6 @@ export const platformRoutes = (deps: {
         throw err
       }
       await pointers.reconcile([{ sub, email: u.internalEmail, instance: u.workplaceFqdn }])
-    },
-    [PLATFORM.settingsUpdated]: async (event) => {
-      const s = parse(settingsUpdated, event)
-      const language = mapLanguage(s.payload.language)
-      if (!language && !s.payload.timezone) return
-      await docs.putUserSettings({
-        email: s.payload.email,
-        language,
-        timezone: s.payload.timezone ?? null,
-        updatedAt: timeOf(s.timestamp, event)
-      })
     },
     [PLATFORM.groupCreated]: groupChanged('add'),
     [PLATFORM.groupMemberAdded]: groupChanged('add'),

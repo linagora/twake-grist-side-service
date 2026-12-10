@@ -66,7 +66,7 @@ export class FakeStack implements Stack {
   /** instance -> fileId -> pointer: an instance holds several files for one document, a copy not taken in yet included */
   files = new Map<string, Map<string, StackPointer & { asOf: string }>>()
   drives = new Map<string, SharedDrive & { owner: string }>()
-  mime = 'application/vnd.twake.docs'
+  mime = 'application/vnd.twake.grist'
   sent: StackItem[] = []
   described: { owner: string; sharingId: string }[] = []
   /** The files made for the service, with the proof their event tells */
@@ -102,7 +102,7 @@ export class FakeStack implements Stack {
     this.files.set(instance, map)
     const file = {
       mime: this.mime,
-      dirId: 'docs-folder',
+      dirId: 'grist-folder',
       trashed: false,
       asOf: '',
       ...pointer,
@@ -189,7 +189,7 @@ export class FakeStack implements Stack {
       case 'ensure':
         if (!current) {
           if (it.onlyIfExists) return
-          const created = this.put(it.instance, { externalId: it.externalId, name: it.name!, role: it.role, dirId: it.dirId ?? 'docs-folder', asOf: it.asOf })
+          const created = this.put(it.instance, { externalId: it.externalId, name: it.name!, role: it.role, dirId: it.dirId ?? 'grist-folder', asOf: it.asOf })
           const drive = [...this.drives.values()].find((d) => d.owner === it.instance && d.rootIds.includes(created.dirId))
           if (drive) created.driveId = drive.id
           this.created.push({ instance: it.instance, fileId: created.fileId, proof: it.dirId ? it.proof : undefined })

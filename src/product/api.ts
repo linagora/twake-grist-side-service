@@ -1,13 +1,7 @@
-import type { DocSummary, Docs, DocumentInfo, EntryPoints, Grant, MembersReport, OnBehalf, Person, RecomputeReport, Role } from './port.ts'
+import type { DocSummary, Docs, DocumentInfo, EntryPoints, Grant, MembersReport, Person, RecomputeReport, Role } from './port.ts'
 import { DocsError } from './port.ts'
 import { segment } from '../infra/segment.ts'
-
-interface ApiDocument {
-  id: string
-  title: string | null
-  user_role: Role | null
-  deleted_at: string | null
-}
+import { hostOf } from '../modules/grants/grants.ts'
 
 interface Page<T> {
   results: T[]
@@ -17,7 +11,7 @@ interface Page<T> {
 /** The admin routes name the document of a grant `document`, the events `document_id`. */
 const toGrant = (g: Grant & { document?: string }): Grant => ({ ...g, document_id: g.document_id ?? g.document ?? '' })
 
-/** The Docs backend, through the admin routes of its twake app and its API on behalf of a person. */
+/** Grist, through the admin routes of its twake extension. */
 export const createDocsClient = (options: {
   baseUrl: string
   token: string
@@ -28,13 +22,11 @@ export const createDocsClient = (options: {
   const doFetch = options.fetch ?? fetch
   const timeoutMs = options.timeoutMs ?? 30_000
 
-  const call = async <T>(method: string, path: string, body?: unknown, person?: OnBehalf): Promise<T> => {
+  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${options.token}`,
       Accept: 'application/json'
     }
-    if (person?.sub) headers['X-User-Sub'] = person.sub
-    if (person?.instance) headers['X-User-Instance'] = person.instance
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const response = await doFetch(`${base}${path}`, {
       method,
@@ -59,10 +51,9 @@ export const createDocsClient = (options: {
     return (await response.json()) as T
   }
 
-  const api = (path: string) => `/api/v1.0${path}`
   const admin = (path: string) => `/twake${path}`
 
-  /** Every page of a paginated admin route; Docs gives an absolute next URL. */
+  /** Every page of a paginated admin route; the next URL is absolute. */
   const all = async <T>(path: string): Promise<T[]> => {
     const results: T[] = []
     let next: string | null = path
@@ -124,7 +115,7 @@ export const createDocsClient = (options: {
         return true
       } catch (err) {
         if (!(err instanceof DocsError)) throw err
-        // A 403 or a 404 that is not of Docs (an ingress, a route it does not have) is tried again
+        // A 403 or a 404 that is not of Grist (an ingress, a route it does not have) is tried again
         if (err.status === 409 || (err.status === 403 && err.reason === 'no_proof') || (err.status === 404 && err.json)) return false
         throw err
       }
@@ -139,23 +130,18 @@ export const createDocsClient = (options: {
         workplace_fqdn: user.workplaceFqdn,
         organization_id: user.organizationId
       }),
-    async putUserSettings(settings) {
-      try {
-        return await call('PUT', admin('/users/settings/'), {
-          email: settings.email,
-          language: settings.language,
-          timezone: settings.timezone,
-          updated_at: settings.updatedAt
-        })
-      } catch (err) {
-        if (err instanceof DocsError && err.status === 404) return { applied: false }
-        throw err
-      }
-    },
 
+    /**
+     * Grist has no API on behalf of a person for the service: her role is read in the people of the document, found
+     * by her instance when given (the sub of the stack is not the one of Grist), else by her sub. Two accounts on one
+     * instance are ambiguous, as for Grist itself: no access
+     */
     async getDocument(person, id): Promise<DocSummary> {
-      const d = await call<ApiDocument>('GET', api(`/documents/${segment(id)}/`), undefined, person)
-      return { id: d.id, title: d.title ?? '', userRole: d.user_role, deleted: d.deleted_at !== null }
+      const info = await call<Omit<DocumentInfo, 'accessors'> & { accessors: (Person & { role: Role })[] }>('GET', admin(`/documents/${segment(id)}/`))
+      const host = (i: string | null | undefined) => hostOf(i ?? '').toLowerCase()
+      const found = info.accessors.filter((a) => (person.instance ? host(a.workplace_fqdn) === host(person.instance) : a.sub === person.sub))
+      if (found.length !== 1) throw new DocsError(403, `${person.sub} has no single access to ${id}`, 'no_access', true)
+      return { id: info.id, title: info.title, userRole: found[0]!.role, deleted: info.deleted }
     },
 
     async applyGesture(documentId, gesture) {
@@ -169,7 +155,7 @@ export const createDocsClient = (options: {
           // with the backoff of the queue, instead of taking the pointer back
           if (err.status === 403 && err.reason === 'unproven') throw err
           if (err.status === 403) return 'forbidden'
-          // A 404 without a reason is a route Docs does not have yet, and no_user a person it does not know
+          // A 404 without a reason is a route Grist does not have, and no_user a person it does not know
           // (the sub of the stack may differ from its own): errors, the message is delivered again
           if (err.status === 404 && err.reason === 'no_document') return 'gone'
         }
@@ -188,7 +174,7 @@ export const createDocsClient = (options: {
           owner_email: copy.ownerEmail
         })
       } catch (err) {
-        // A person Docs does not know yet (no_user) is retried: user.created may come next
+        // A person Grist does not know yet (no_user) is retried: user.created may come next
         if (err instanceof DocsError && err.status === 404 && err.reason === 'no_document') return null
         throw err
       }

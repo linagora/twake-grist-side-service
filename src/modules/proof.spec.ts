@@ -13,7 +13,7 @@ import { createPointers } from './pointers/reconcile.ts'
 import { createResync } from './resync/resync.ts'
 
 const logger = pino({ level: 'silent' })
-const options = { suffix: '.docs-note', mime: 'application/vnd.twake.docs', folder: 'Docs', app: 'docs-side-service', batchSize: 200 }
+const options = { suffix: '.grist', mime: 'application/vnd.twake.grist', folder: 'Grist', app: 'grist-side-service',batchSize: 200 }
 const ACME = 'acme.example.net'
 const BOB = 'bob.example.net'
 const ALICE = 'alice.example.net'
@@ -57,7 +57,7 @@ describe('the grant of a drive on a document created there', () => {
     const proof = t.docs.giveProof('M', 'alice')
     await t.emit(DOCS.documentCreated, { id: 'M', title: 'M', parent_id: null, creator: 'alice', placement: { instance, dir_id, proof } })
   }
-  const moveOut = (extra: object = {}) => t.emit(DRIVE.fileMoved, { id: 'p', instance: BOB, name: 'M.docs-note', metadata: { externalId: 'M' }, by: 'member', author: { instance: `https://${BOB}`, email: 'bob@example.net' }, actor: { sub: 'bob' }, drive_id: '', from: { id: 'p0', instance: ACME, dir_id: 'x-root', drive_id: 'x' }, updated_at: at(5), ...extra })
+  const moveOut = (extra: object = {}) => t.emit(DRIVE.fileMoved, { id: 'p', instance: BOB, name: 'M.grist', metadata: { externalId: 'M' }, by: 'member', author: { instance: `https://${BOB}`, email: 'bob@example.net' }, actor: { sub: 'bob' }, drive_id: '', from: { id: 'p0', instance: ACME, dir_id: 'x-root', drive_id: 'x' }, updated_at: at(5), ...extra })
 
   it('is posed once, by the event of that creation', async () => {
     await create()
@@ -111,7 +111,7 @@ describe('the grant of a drive on a document created there', () => {
   it('B1: is not posed when a personal folder is shared after the creation, whatever writes a pointer there', async () => {
     await create(ALICE, 'mine')
     await t.echoes()
-    t.stack.addDrive(ALICE, { id: 'later', name: 'Later', rootIds: ['mine', 'docs-folder'], members: [{ instance: BOB, email: 'bob@example.net', readOnly: false, status: 'ready' }] })
+    t.stack.addDrive(ALICE, { id: 'later', name: 'Later', rootIds: ['mine', 'grist-folder'], members: [{ instance: BOB, email: 'bob@example.net', readOnly: false, status: 'ready' }] })
     await moveOut({ from: { id: 'p0', instance: ALICE, dir_id: 'mine', drive_id: 'later' } })
     t.stack.files.get(ALICE)?.clear()
     await t.resync.run()
@@ -129,7 +129,7 @@ describe('the grant of a drive on a document created there', () => {
 
   it('is not posed after a move that was done, nor once the creator is no longer the owner', async () => {
     await create()
-    await t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'M.docs-note', metadata: { externalId: 'M' }, by: 'member', author: { instance: ALICE, email: 'alice@example.net' }, drive_id: '', from: { id: 'p', instance: ACME, dir_id: 'x-root', drive_id: 'x' } })
+    await t.emit(DRIVE.fileMoved, { id: 'p', instance: ACME, name: 'M.grist', metadata: { externalId: 'M' }, by: 'member', author: { instance: ALICE, email: 'alice@example.net' }, drive_id: '', from: { id: 'p', instance: ACME, dir_id: 'x-root', drive_id: 'x' } })
     await t.echoes()
     expect(t.drives('M')).toEqual([])
     await create()
@@ -143,7 +143,7 @@ describe('the grant of a drive on a document created there', () => {
     t.stack.drives.get('x')!.members[0]!.readOnly = true
     await create()
     await t.echoes()
-    t.stack.addDrive(ALICE, { id: 'docs', name: 'Docs', rootIds: ['docs-folder'], members: [] })
+    t.stack.addDrive(ALICE, { id: 'docs', name: 'Docs', rootIds: ['grist-folder'], members: [] })
     for (const c of t.told) await t.echo(c)
     expect(t.drives('M')).toEqual([])
   })
@@ -167,7 +167,7 @@ describe('who makes a gesture', () => {
     t = setup()
     t.docs.addDoc('M', 'M', { accesses: { alice: 'owner' } })
   })
-  const base = { id: 'p', instance: ALICE, name: 'New.docs-note', metadata: { externalId: 'M', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive' }
+  const base = { id: 'p', instance: ALICE, name: 'New.grist', metadata: { externalId: 'M', externalRole: 'owner' }, actor: { sub: 'alice' }, written_by: 'drive' }
 
   it.each(['link', 'other', undefined])('%s is nobody: nothing is done in the name of the owner', async (by) => {
     const title = () => t.docs.docs.get('M')!.title
@@ -180,7 +180,7 @@ describe('who makes a gesture', () => {
     expect(t.docs.calls.filter((c) => /^(gesture|copy|driveGrant)/.test(c))).toEqual([])
     // The pointer follows Docs: its name, out of the trash, where it was; the copy goes
     expect(t.stack.sent).toEqual([
-      expect.objectContaining({ op: 'ensure', name: 'M.docs-note', fileId: 'p' }),
+      expect.objectContaining({ op: 'ensure', name: 'M.grist', fileId: 'p' }),
       expect.objectContaining({ op: 'restore', fileId: 'p' }),
       expect.objectContaining({ op: 'ensure', dirId: 'd', fileId: 'p' }),
       expect.objectContaining({ op: 'trash', fileId: 'c' })
@@ -257,15 +257,15 @@ describe('who makes a gesture', () => {
   // E, F: a refused move out of a drive that does not hold the document
   it('is refused at once, and the people of the document on the instance of arrival keep their pointers', async () => {
     t.docs.docs.get('M')!.accesses.set('bob', { role: 'reader', managed: false })
-    t.stack.put(BOB, { externalId: 'M', name: 'M.docs-note', fileId: 'p' })
+    t.stack.put(BOB, { externalId: 'M', name: 'M.grist', fileId: 'p' })
     const move = { ...base, instance: BOB, drive_id: '', by: 'member', author: { instance: `https://${BOB}`, email: 'bob@example.net' }, from: { id: 'p0', instance: OWEN, dir_id: 'o-root', drive_id: 'o' }, actor: { sub: 'owen' } }
     await expect(t.emit(DRIVE.fileMoved, move)).resolves.toBeUndefined()
-    expect(t.stack.names(BOB)).toEqual(['M.docs-note'])
+    expect(t.stack.names(BOB)).toEqual(['M.grist'])
     expect(t.stack.names(OWEN)).toEqual([])
   })
 
   it('goes to the trash when nobody of the document is on the instance of arrival', async () => {
-    t.stack.put(BOB, { externalId: 'M', name: 'M.docs-note', fileId: 'p' })
+    t.stack.put(BOB, { externalId: 'M', name: 'M.grist', fileId: 'p' })
     await t.emit(DRIVE.fileMoved, { ...base, instance: BOB, drive_id: '', by: 'member', author: { instance: `https://${BOB}`, email: 'bob@example.net' }, from: { id: 'p0', instance: OWEN, dir_id: 'o-root', drive_id: 'o' } })
     expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', instance: BOB, fileId: 'p' })])
   })

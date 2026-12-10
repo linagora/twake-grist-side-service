@@ -1,4 +1,4 @@
-/** What the side service asks Docs. The API client and the fake implement it. */
+/** What the side service asks Grist. The API client and the fake implement it. */
 
 export type Role = 'reader' | 'commenter' | 'editor' | 'administrator' | 'owner'
 
@@ -87,7 +87,7 @@ export interface RecomputeReport {
   next: string | null
 }
 
-/** What Docs gives on behalf of a person, through its own API. */
+/** A document as a person sees it: her role in it. */
 export interface DocSummary {
   id: string
   title: string
@@ -153,9 +153,8 @@ export interface Docs {
   poseDriveGrant(docId: string, by: { creationProof: string } | { copyKey: string }, asOf: string, drive?: DriveGrant): Promise<boolean>
   deleteGrant(docId: string, grantId: string): Promise<void>
   ensureUser(user: { sub: string; email: string; workplaceFqdn?: string; organizationId?: string }): Promise<{ id: string; created: boolean }>
-  putUserSettings(settings: { email: string; language?: string | null; timezone?: string | null; updatedAt?: string }): Promise<{ applied: boolean }>
 
-  /** On behalf of a person: Docs finds her by her instance when given, as the sub of the stack may not be its own */
+  /** The role of a person, found by her instance when given, as the sub of the stack may not be the one of Grist */
   getDocument(person: OnBehalf, id: string): Promise<DocSummary>
 
   /**
