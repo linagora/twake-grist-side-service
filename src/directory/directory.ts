@@ -14,6 +14,8 @@ export interface Directory {
   groupMembers(organizationId: string, groupId: string): Promise<DirectoryMember[]>
   /** Whether the group lies in the organization: ldap-rest answers 404 for a group of another one, 410 for an organization deleted */
   groupExists(organizationId: string, groupId: string): Promise<boolean>
+  /** How many people the group holds, null for a group the organization does not have */
+  groupMemberCount(organizationId: string, groupId: string): Promise<number | null>
   /** The instance of a person, from the workplace locator; null when unknown */
   locate(email: string): Promise<string | null>
 }
@@ -30,7 +32,7 @@ export class DirectoryError extends Error {
 
 interface MembersPage {
   members?: { uid?: unknown; mail?: string | string[]; workplaceFqdn?: unknown }[]
-  pagination?: { totalPages?: unknown }
+  pagination?: { totalPages?: unknown; total?: unknown }
 }
 
 /** 1 000 members a page: a group of a million people, far beyond any organization */
@@ -92,12 +94,28 @@ export const createDirectory = (options: {
     async groupExists(org, groupId) {
       const url = `${ldap}/v1/organizations/${segment(org)}/groups/${segment(groupId)}`
       try {
-        // Docs gives up after 10 s
+        // A person waits on it in the share dialog
         return (await get<unknown>(url, signHmac(url, options.ldapRestHmac), 8_000)) !== null
       } catch (err) {
         if (err instanceof DirectoryError && err.status === 410) return false
         throw err
       }
+    },
+    async groupMemberCount(org, groupId) {
+      // One member is enough: the page tells the total
+      const url = `${ldap}/v1/organizations/${segment(org)}/groups/${segment(groupId)}/members?limit=1&page=1`
+      let res: MembersPage | null
+      try {
+        res = await get<MembersPage>(url, signHmac(url, options.ldapRestHmac), 8_000)
+      } catch (err) {
+        // A group deleted is gone, as for groupExists
+        if (err instanceof DirectoryError && err.status === 410) return null
+        throw err
+      }
+      if (!res) return null
+      const total = res.pagination?.total
+      if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) throw new DirectoryError(502, `GET members of ${org}/${groupId}: no total`)
+      return total
     },
     async locate(email) {
       if (!options.locatorUrl) return null
@@ -122,6 +140,11 @@ export class FakeDirectory implements Directory {
   async groupExists(org: string, groupId: string) {
     this.calls.push(`exists:${org}/${groupId}`)
     return this.groups.has(`${org}/${groupId}`)
+  }
+
+  async groupMemberCount(org: string, groupId: string) {
+    this.calls.push(`count:${org}/${groupId}`)
+    return this.groups.get(`${org}/${groupId}`)?.length ?? null
   }
 
   async locate(email: string) {
