@@ -1,8 +1,9 @@
 {
-  "name": "twake-docs-side-service",
+  "name": "twake-grist-side-service",
   "version": "0.1.0",
   "private": true,
-  "description": "Side service of Docs in Twake Workplace: keeps the Drive pointers of the documents in step with their accesses",
+  "license": "AGPL-3.0-only",
+  "description": "Side service of Grist in Twake Workplace: keeps the Drive pointers of the documents in step with their accesses",
   "type": "module",
   "engines": {
     "node": ">=24"
