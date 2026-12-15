@@ -1,6 +1,6 @@
 # Decisions
 
-Decisions taken on the Docs side service, oldest first. Append only: a decision that changes gets a new entry that replaces the old one and cites it. Entry format: the `twake-decisions` skill of [linagora/twake-guidelines](https://github.com/linagora/twake-guidelines/blob/main/skills/twake-decisions/SKILL.md).
+Decisions taken on the side service of Grist, oldest first; the entries before 2026-12-16 were taken when it served Docs. Append only: a decision that changes gets a new entry that replaces the old one and cites it. Entry format: the `twake-decisions` skill of [linagora/twake-guidelines](https://github.com/linagora/twake-guidelines/blob/main/skills/twake-decisions/SKILL.md).
 
 Categories: UX, UI, Product, Architecture, Infra, Tech.
 
@@ -31,3 +31,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Crash-- (CTO) for the HMAC and the single caller; agent (orchestrator) for the route, to be confirmed by Crash-- (CTO)
 - Why: ldap-rest checks HMAC signatures, and one service holding its key is one key to rotate.
 - Scope: the signature is computed with node:crypto, as ldap-rest-client 1.7.0 exports no signer. Docs still poses the group grant itself.
+
+## 2026-12-16, [Architecture] The number of members of a group, for the share dialog of Grist
+
+- Decision: `GET /v1/organizations/:org/groups/:group/members/count`, behind the bearer `API_TOKEN`, gives `{member_count}` from the total of one page of members of ldap-rest; 404 for a group ldap-rest does not have or has deleted (410), or an id longer than 255 characters; 503 when ldap-rest gives no answer. A number is kept 60 s, for the last 1 000 groups asked; an unknown group is not kept, and the same group asked at the same time is asked once.
+- Decided by: Crash-- (CTO) for counting from the directory; agent for the route and the cache, to be confirmed by Crash-- (CTO)
+- Why: the suggestions of the Workplace count only the contacts of the person who shares, and the dialog asks for each suggestion it shows.
+- Scope: a group renamed or changed shows its new number within 60 s.
+
+## 2026-12-16, [Architecture] The role of a person in a document is read in its people
+
+- Decision: Grist has no API on behalf of a person for the service: the role is read in the people of the document from the admin route, by the instance of the person (its host, whatever the scheme), else by her sub. No single account on that instance, or several, is no access.
+- Decided by: agent, to be confirmed by Crash-- (CTO)
+- Why: the sub of the stack is not the one of Grist, and Grist itself refuses an instance shared by two accounts.
+- Scope: the gestures of a member of a drive and the copies.

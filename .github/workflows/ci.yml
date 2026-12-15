@@ -45,7 +45,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6
         with:
-          images: ghcr.io/linagora/twake-docs-side-service
+          images: ghcr.io/linagora/twake-grist-side-service
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=tag
