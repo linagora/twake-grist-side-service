@@ -1,10 +1,11 @@
 import pino from 'pino'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDirectory } from '../directory/directory.ts'
 import type { Incoming } from '../events/envelope.ts'
 import { PLATFORM } from '../events/topology.ts'
 import { FakeDocs } from '../product/fake.ts'
 import { DocsError } from '../product/port.ts'
+import { createResync } from './resync/resync.ts'
 import { createSites, siteRoutes } from './sites.ts'
 
 const logger = pino({ level: 'silent' })
@@ -124,5 +125,57 @@ describe('the site of an organization', () => {
   it('refuses an event without organization or e-mail', async () => {
     await expect(t.emit(PLATFORM.memberCreated, { organizationId: ACME })).rejects.toThrow()
     await expect(t.emit(PLATFORM.organizationCreated, { organization: 'Acme' })).rejects.toThrow()
+  })
+})
+
+describe('the night pass of the sites', () => {
+  it('renames a site, writes its people again, and empties the site of an organization deleted', async () => {
+    const docs = new FakeDocs()
+    const directory = new FakeDirectory()
+    const resync = createResync({
+      docs, sites: createSites({ docs, directory, logger }), batchSize: 200, logger,
+      pointers: { reconcile: async () => {} } as never,
+      grants: { sync: async () => {} } as never
+    })
+    await docs.putSite(ACME, 'Old name')
+    await docs.putSiteMembers(ACME, ['gone@acme.example.net'], new Date().toISOString())
+    await docs.putSite('old.example.net', 'Old')
+    await docs.putSiteMembers('old.example.net', ['someone@old.example.net'], new Date().toISOString())
+    directory.orgs.set(ACME, { id: ACME, name: 'Acme', deleted: false, members: ['alice@acme.example.net'] })
+    directory.orgs.set('old.example.net', { id: 'old.example.net', name: 'Old', deleted: true, members: [] })
+    directory.orgs.set('new.example.net', { id: 'new.example.net', name: 'New', deleted: false, members: ['nina@new.example.net'] })
+    const report = await resync.run()
+    expect(report.failures).toBe(0)
+    expect(docs.sites.get(ACME)).toEqual({ name: 'Acme', members: new Set(['alice@acme.example.net']), deleted: false })
+    expect(docs.sites.get('old.example.net')).toMatchObject({ deleted: true, members: new Set() })
+    expect(docs.sites.get('new.example.net')!.members).toEqual(new Set(['nina@new.example.net']))
+  })
+
+  it('warns when the directory gives no organization, without counting a failure', async () => {
+    const docs = new FakeDocs()
+    const warn = vi.fn()
+    const resync = createResync({
+      docs, sites: createSites({ docs, directory: new FakeDirectory(), logger }), batchSize: 200,
+      logger: { info: () => {}, warn } as never,
+      pointers: { reconcile: async () => {} } as never,
+      grants: { sync: async () => {} } as never
+    })
+    expect((await resync.run()).failures).toBe(0)
+    expect(warn).toHaveBeenCalledWith('resync: no organization read in the directory')
+  })
+
+  it('counts an organization that fails, and goes on with the others', async () => {
+    const docs = new FakeDocs()
+    const directory = new FakeDirectory()
+    const sites = createSites({ docs, directory, logger })
+    directory.orgs.set('a.example.net', { id: 'a.example.net', name: 'A', deleted: false, members: [] })
+    directory.orgs.set('b.example.net', { id: 'b.example.net', name: 'B', deleted: false, members: ['b@b.example.net'] })
+    const putSite = docs.putSite.bind(docs)
+    docs.putSite = async (id, name) => {
+      if (id === 'a.example.net') throw new Error('down')
+      return putSite(id, name)
+    }
+    expect(await sites.syncAll()).toEqual({ organizations: 2, failures: 1 })
+    expect(docs.sites.get('b.example.net')!.members.size).toBe(1)
   })
 })

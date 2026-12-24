@@ -56,7 +56,7 @@ const main = async () => {
     if (outcome !== 'handled') logger.info({ type, outcome }, 'event outcome')
   })
   consumer = createConsumer(config, router, logger)
-  const resync = createResync({ docs, pointers, grants, batchSize: options.batchSize, logger })
+  const resync = createResync({ docs, pointers, grants, sites, batchSize: options.batchSize, logger })
   if (config.RESYNC_ONCE) {
     process.exit(await runOnce({ resync, connection: consumer, logger }))
   }
