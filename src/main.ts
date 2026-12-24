@@ -11,6 +11,7 @@ import { platformRoutes } from './modules/platform-events.ts'
 import { createPointers } from './modules/pointers/reconcile.ts'
 import { runOnce } from './modules/resync/once.ts'
 import { createResync } from './modules/resync/resync.ts'
+import { createSites, siteRoutes } from './modules/sites.ts'
 import { createDocsClient } from './product/api.ts'
 import { createStack } from './stack/commands.ts'
 
@@ -44,10 +45,12 @@ const main = async () => {
   })
   const pointers = createPointers({ docs, stack, directory, options, logger })
   const grants = createGrants({ docs, stack, directory, pointers, logger })
+  const sites = createSites({ docs, directory, logger })
   const routes = {
     ...docsRoutes({ docs, pointers, grants, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
-    ...platformRoutes({ docs, pointers, grants, logger })
+    ...platformRoutes({ docs, pointers, grants, logger }),
+    ...siteRoutes({ docs, sites, logger })
   }
   const router = createRouter(routes, logger, (type, outcome) => {
     if (outcome !== 'handled') logger.info({ type, outcome }, 'event outcome')
