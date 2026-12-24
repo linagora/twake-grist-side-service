@@ -6,7 +6,7 @@ const schema = z.object({
   RABBITMQ_URL: z.string().min(1),
   RABBITMQ_PREFETCH: positiveInt.default(4),
 
-  /** Base URL of Grist, reached directly: its /twake/ routes are not published */
+  /** Base URL of Grist, reached directly: its /twake-service/ routes are not published */
   GRIST_URL: z.string().url(),
   /** The TWAKE_ADMIN_TOKEN of the twake extension of Grist */
   GRIST_TOKEN: z.string().min(1),
