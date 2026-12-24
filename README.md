@@ -1,6 +1,6 @@
 # twake-grist-side-service
 
-Keeps the Drive pointers of the Grist documents in step with their accesses. It reads RabbitMQ events and calls Grist (the routes `/twake` of its Twake extension), ldap-rest and the locator. It writes to the stack by RabbitMQ commands only. It has no database.
+Keeps the Drive pointers of the Grist documents in step with their accesses. It reads RabbitMQ events and calls Grist (the routes `/twake-service` of its Twake extension), ldap-rest and the locator. It writes to the stack by RabbitMQ commands only. It has no database.
 
 It also keeps one team site of Grist per organization of the Workplace: `organization.created` makes the site with the people ldap-rest gives the organization, `b2b.member.created|enabled|disabled|deleted` make a person join or leave it, and `b2b.organization.deleted` empties it. Members are written with the time of the event (the time the directory was read for a whole list), so Grist ignores a retry older than the last change about a person. The couple HMAC of the service needs to read `GET /v1/organizations` and `GET /v1/organizations/:id/users` of ldap-rest.
 ## Variables
@@ -22,6 +22,12 @@ Optional, with their defaults in `src/config.ts`:
 - `RESYNC_START_DELAY_SECONDS` (60), `RESYNC_INTERVAL_SECONDS` (86400)
 - `RESYNC_ONCE`: `true` runs one resynchronisation and exits (see below)
 - `LOG_LEVEL`, `HEALTH_PORT`
+
+## Deploying with Grist
+
+- The routes `/twake-service/` of Grist are reached only from inside the cluster: the public ingress of Grist must not serve them.
+- Change the ingress first. While moving from the previous version, it hides both `/twake/` and `/twake-service/`, then only `/twake-service/` once the new image runs.
+- Deploy this service and the Grist image with the same release: this version calls `/twake-service/` and dates every change of members, which the earlier image does not take.
 
 ## Replicas
 

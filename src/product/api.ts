@@ -51,7 +51,7 @@ export const createDocsClient = (options: {
     return (await response.json()) as T
   }
 
-  const admin = (path: string) => `/twake${path}`
+  const admin = (path: string) => `/twake-service${path}`
 
   /** Every page of a paginated admin route; the next URL is absolute. */
   const all = async <T>(path: string): Promise<T[]> => {
