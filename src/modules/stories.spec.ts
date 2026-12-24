@@ -9,6 +9,7 @@ import { DocsError } from '../product/port.ts'
 import { batches, FakeStack } from '../stack/commands.ts'
 import { docsRoutes } from './docs-events.ts'
 import { driveRoutes } from './drive-events.ts'
+import { driveWorkspaceRoutes } from './drives.ts'
 import { createGrants, groupDocId } from './grants/grants.ts'
 import { platformRoutes } from './platform-events.ts'
 import { createPointers } from './pointers/reconcile.ts'
@@ -33,7 +34,8 @@ const setup = (batchSize = 200) => {
   const routes: Record<string, Handler> = {
     ...docsRoutes({ docs, pointers, grants, directory, options: opts, logger }),
     ...driveRoutes({ docs, pointers, options: opts, logger }),
-    ...platformRoutes({ docs, pointers, grants, logger })
+    ...platformRoutes({ docs, pointers, logger }),
+    ...driveWorkspaceRoutes({ docs, grants, sites: createSites({ docs, directory, logger }), logger })
   }
   let n = 0
   const emit = async (type: string, payload: unknown, actor?: string) => {

@@ -24,6 +24,8 @@ export interface Incoming {
   actor?: string
   /** When the producer emitted it, for the guards of Docs */
   time?: string
+  /** The organization of the instance that published it (`twakeorg`), absent for a personal account */
+  org?: string
 }
 
 export class MalformedEventError extends Error {
@@ -63,7 +65,7 @@ export const parseIncoming = (message: unknown, delivery: Delivery): Incoming =>
     if (/^com\.twake\.(grist|drive)\./.test(e.type) && properties.exchange !== 'activity') {
       throw new MalformedEventError(`${properties.exchange}/${properties.routingKey}: an activity event on another exchange`)
     }
-    return { source: e.source, id: e.id, type: e.type, payload: e.data, actor: e.twakeactor, time: e.time }
+    return { source: e.source, id: e.id, type: e.type, payload: e.data, actor: e.twakeactor, time: e.time, org: e.twakeorg }
   }
   if (!properties.messageId) {
     throw new MalformedEventError(

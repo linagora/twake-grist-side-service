@@ -10,9 +10,11 @@ import { DocsError } from '../product/port.ts'
 import { FakeStack } from '../stack/commands.ts'
 import { docsRoutes } from './docs-events.ts'
 import { driveRoutes } from './drive-events.ts'
+import { driveWorkspaceRoutes } from './drives.ts'
 import { createGrants, groupDocId } from './grants/grants.ts'
 import { platformRoutes } from './platform-events.ts'
 import { createPointers, pointerName, titleOf } from './pointers/reconcile.ts'
+import { createSites } from './sites.ts'
 
 const logger = pino({ level: 'silent' })
 const ldapRestHmac = { serviceId: 'grist-side-service', secret: 's' }
@@ -31,7 +33,8 @@ const setup = () => {
   const routes: Record<string, Handler> = {
     ...docsRoutes({ docs, pointers, grants, directory, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
-    ...platformRoutes({ docs, pointers, grants, logger })
+    ...platformRoutes({ docs, pointers, logger }),
+    ...driveWorkspaceRoutes({ docs, grants, sites: createSites({ docs, directory, logger }), logger })
   }
   let n = 0
   /** An event at a given time */

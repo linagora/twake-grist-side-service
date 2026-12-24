@@ -51,6 +51,19 @@ export interface Grant {
   role: Role
 }
 
+/** A shared drive as the stack tells it, for its workspace */
+export interface DriveWorkspace {
+  /** The instance of the owner */
+  instance: string
+  organizationId: string | null
+  /** For a personal account, whose personal site holds the workspace */
+  ownerEmail: string | null
+  name: string
+  /** The root folder of the drive, where the pointers of the documents made in the workspace go */
+  rootId: string
+  at: string
+}
+
 export interface DocumentInfo {
   id: string
   title: string
@@ -163,6 +176,23 @@ export interface Docs {
   changeSiteMembers(organizationId: string, change: { add: string[]; remove: string[] }, at: string): Promise<void>
   /** Admin: the organization is deleted, its members leave its site; DocsError 404 `no_site` without a site */
   deleteSite(organizationId: string): Promise<void>
+
+  /**
+   * Admin: the workspace of a shared drive, made in the site of the organization of its owner (her personal site
+   * without one), or renamed by a newer state. Nothing for a drive removed. DocsError 404 `no_site` when the
+   * organization has no site yet
+   */
+  putDriveWorkspace(sharingId: string, drive: DriveWorkspace): Promise<void>
+  /**
+   * Admin: the drive is removed, its workspace goes to the trash; `permanent`, it is deleted for good. Both are final.
+   * `instance`: the owner's, which must be the one that made the workspace
+   */
+  removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean): Promise<void>
+  /**
+   * Admin: the root of a removed drive is back from the trash, its workspace comes back out of the trash. DocsError
+   * 404 for a drive Grist does not know, 409 for a destroyed one or another instance, 410 for a workspace already purged
+   */
+  restoreDriveWorkspace(sharingId: string, instance: string, at: string): Promise<void>
 
   /** The role of a person, found by her instance when given, as the sub of the stack may not be the one of Grist */
   getDocument(person: OnBehalf, id: string): Promise<DocSummary>
