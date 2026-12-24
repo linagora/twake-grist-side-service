@@ -128,8 +128,21 @@ export const createDocsClient = (options: {
         sub: user.sub,
         email: user.email,
         workplace_fqdn: user.workplaceFqdn,
-        organization_id: user.organizationId
+        organization_id: user.organizationId,
+        at: user.at
       }),
+    async putSite(organizationId, name) {
+      await call('PUT', admin(`/sites/${segment(organizationId)}/`), { name })
+    },
+    async putSiteMembers(organizationId, emails, asOf) {
+      await call('PUT', admin(`/sites/${segment(organizationId)}/members/`), { members: emails, as_of: asOf })
+    },
+    async changeSiteMembers(organizationId, change, at) {
+      await call('POST', admin(`/sites/${segment(organizationId)}/members/`), { ...change, at })
+    },
+    async deleteSite(organizationId) {
+      await call('DELETE', admin(`/sites/${segment(organizationId)}/`))
+    },
 
     /**
      * Grist has no API on behalf of a person for the service: her role is read in the people of the document, found

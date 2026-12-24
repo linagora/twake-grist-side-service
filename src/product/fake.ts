@@ -329,11 +329,61 @@ export class FakeDocs implements Docs {
     this.recompute(docId)
   }
 
-  async ensureUser(user: { sub: string; email: string; workplaceFqdn?: string }) {
-    this.calls.push(`ensureUser:${user.sub}`)
+  async ensureUser(user: { sub: string; email: string; workplaceFqdn?: string; at: string }) {
+    this.calls.push(`ensureUser:${user.sub}@${user.at}`)
     const created = !this.people.has(user.sub)
     this.people.set(user.sub, { ...this.people.get(user.sub), email: user.email, workplace_fqdn: user.workplaceFqdn ?? null })
     return { id: user.sub, created }
+  }
+
+  /** The sites of the organizations: their name, their members by e-mail, and whether the organization is deleted */
+  sites = new Map<string, { name: string; members: Set<string>; deleted: boolean }>()
+
+  /** The date of the last change about a person in a site */
+  siteDates = new Map<string, string>()
+
+  private requireSite(organizationId: string) {
+    const site = this.sites.get(organizationId)
+    if (!site) throw new DocsError(404, 'no site for this organization', 'no_site', true)
+    return site
+  }
+
+  private keepSiteDate(organizationId: string, email: string, at: string) {
+    const key = `${organizationId} ${email}`
+    if ((this.siteDates.get(key) ?? '') > at) return false
+    this.siteDates.set(key, at)
+    return true
+  }
+
+  async putSite(organizationId: string, name: string) {
+    this.calls.push(`putSite:${organizationId}`)
+    const site = this.sites.get(organizationId)
+    this.sites.set(organizationId, { name: name || site?.name || organizationId, members: site?.members ?? new Set(), deleted: false })
+  }
+
+  async putSiteMembers(organizationId: string, emails: string[], asOf: string) {
+    this.calls.push(`putSiteMembers:${organizationId}`)
+    const site = this.requireSite(organizationId)
+    const wanted = new Set(site.deleted ? [] : emails.map((e) => e.toLowerCase()))
+    for (const e of new Set([...site.members, ...wanted])) {
+      if (wanted.has(e) === site.members.has(e) || !this.keepSiteDate(organizationId, e, asOf)) continue
+      if (wanted.has(e)) site.members.add(e)
+      else site.members.delete(e)
+    }
+  }
+
+  async changeSiteMembers(organizationId: string, change: { add: string[]; remove: string[] }, at: string) {
+    this.calls.push(`changeSiteMembers:${organizationId}`)
+    const site = this.requireSite(organizationId)
+    for (const e of site.deleted ? [] : change.add.map((e) => e.toLowerCase())) if (this.keepSiteDate(organizationId, e, at)) site.members.add(e)
+    for (const e of change.remove.map((e) => e.toLowerCase())) if (this.keepSiteDate(organizationId, e, at)) site.members.delete(e)
+  }
+
+  async deleteSite(organizationId: string) {
+    this.calls.push(`deleteSite:${organizationId}`)
+    const site = this.requireSite(organizationId)
+    site.members.clear()
+    site.deleted = true
   }
 
   private requireUser(sub: string) {

@@ -47,8 +47,8 @@ export const createRouter = (
         onOutcome(event.type, 'dead')
         throw new DeadLetterError(err.message, { cause: err })
       }
-      // Docs refused what the request says: the same request will never pass
-      if (err instanceof DocsError && (err.status === 400 || err.status === 422)) {
+      // Docs refused what the request says, or found it too large: the same request will never pass
+      if (err instanceof DocsError && (err.status === 400 || err.status === 413 || err.status === 422)) {
         logger.warn({ type: event.type, err: err.message }, 'refused by Docs, sent to the dead letter queue')
         onOutcome(event.type, 'dead')
         throw new DeadLetterError(err.message, { cause: err })

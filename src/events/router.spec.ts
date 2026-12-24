@@ -112,4 +112,15 @@ describe('router', () => {
     await expect(router.handle(event('e2', UPDATED), activity(UPDATED))).rejects.not.toBeInstanceOf(DeadLetterError)
     expect(outcomes).toEqual(['dead', 'failed'])
   })
+
+  it('a request Grist finds too large is final too, and said in the log', async () => {
+    const outcomes: string[] = []
+    const router = createRouter(
+      { [CREATED]: async () => { throw new DocsError(413, 'PUT /twake/sites/acme/members/: 413') } },
+      silentLogger,
+      (_type, outcome) => void outcomes.push(outcome)
+    )
+    await expect(router.handle(event('e1'), activity(CREATED))).rejects.toBeInstanceOf(DeadLetterError)
+    expect(outcomes).toEqual(['dead'])
+  })
 })
