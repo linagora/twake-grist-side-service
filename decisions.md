@@ -45,3 +45,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: agent, to be confirmed by Crash-- (CTO)
 - Why: the sub of the stack is not the one of Grist, and Grist itself refuses an instance shared by two accounts.
 - Scope: the gestures of a member of a drive and the copies.
+
+## 2026-12-24, [Architecture] The commands carry the user of the connection as their AMQP user-id
+
+- Decision: every command on `drive.pointer.batch` and `drive.sharing.describe`, and every message the replay puts back, is published with the AMQP `user-id` set to the user of the `RABBITMQ_URL` connection (guest when the URL names none), read once from the URL.
+- Decided by: agent (orchestrator), to be confirmed by Crash-- (CTO)
+- Why: the stack (linagora/cozy-stack#5747 to #5750) applies a command only when its user-id is one of `pointers.senders`, and the broker refuses a user-id that is not the connected user. A command without one went to the dead letter queue.
+- Scope: that user must be listed in `pointers.senders` of the stack. A replayed message gets the user of the replaying connection, not the one of the first message.
