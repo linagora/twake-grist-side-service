@@ -3,6 +3,7 @@ import type { Docs } from '../../product/port.ts'
 import { chunk } from '../../stack/commands.ts'
 import type { Grants } from '../grants/grants.ts'
 import type { Pointers } from '../pointers/reconcile.ts'
+import type { Sites } from '../sites.ts'
 
 export interface Resync {
   /** Bring every pointer and every grant back to what the sources say: the net under lost events. */
@@ -10,16 +11,29 @@ export interface Resync {
 }
 
 /**
- * The resynchronisation of the spec: at startup and every night, every grant
+ * The resynchronisation of the spec: at startup and every night, the site of every organization reads its name and
+ * its people again, every grant
  * reads its members again, then every person Docs knows gets their pointers
  * compared with their entry points, in batches. Every step is idempotent, so
  * a lost event costs one night.
  */
-export const createResync = (deps: { docs: Docs; pointers: Pointers; grants: Grants; batchSize: number; logger: Logger }): Resync => {
-  const { docs, pointers, grants, batchSize, logger } = deps
+export const createResync = (deps: { docs: Docs; pointers: Pointers; grants: Grants; sites: Sites; batchSize: number; logger: Logger }): Resync => {
+  const { docs, pointers, grants, sites, batchSize, logger } = deps
   return {
     async run() {
       let failures = 0
+      // The sites first: ldap-rest publishes no rename of an organization nor change of e-mail, and an event lost
+      // leaves someone out of her site
+      try {
+        const report = await sites.syncAll()
+        failures += report.failures
+        // ldap-rest answers an empty list when its search fails; a platform may also have no organization
+        if (report.organizations === 0) logger.warn('resync: no organization read in the directory')
+        else logger.info(report, 'resync: sites of the organizations')
+      } catch (err) {
+        failures++
+        logger.warn({ err: (err as Error).message }, 'resync: the organizations could not be read')
+      }
       const all = await docs.grants()
       // A drive is asked once, whatever the number of grants on it
       const asked = new Set<string>()

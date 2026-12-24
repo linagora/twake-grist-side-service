@@ -11,6 +11,7 @@ import { driveRoutes } from './drive-events.ts'
 import { createGrants } from './grants/grants.ts'
 import { createPointers } from './pointers/reconcile.ts'
 import { createResync } from './resync/resync.ts'
+import { createSites } from './sites.ts'
 
 const logger = pino({ level: 'silent' })
 const options = { suffix: '.grist', mime: 'application/vnd.twake.grist', folder: 'Grist', app: 'grist-side-service',batchSize: 200 }
@@ -41,7 +42,7 @@ const setup = () => {
     const p = stack.files.get(c.instance)?.get(c.fileId)
     if (p) await emit(DRIVE.fileCreated, { id: c.fileId, instance: c.instance, name: p.name, dir_id: p.dirId, metadata: { externalId: p.externalId }, drive_id: p.driveId ?? '', drive_name: 'X', written_by: options.app, creation_proof: c.proof })
   }
-  const resync = createResync({ docs, pointers, grants, batchSize: 200, logger })
+  const resync = createResync({ docs, pointers, grants, sites: createSites({ docs, directory, logger }), batchSize: 200, logger })
   const drives = (doc: string) => [...docs.grantsById.values()].filter((g) => g.document_id === doc).map((g) => g.source_id)
   return { docs, stack, emit, echoes, echo, told, resync, drives }
 }

@@ -116,7 +116,7 @@ describe('router', () => {
   it('a request Grist finds too large is final too, and said in the log', async () => {
     const outcomes: string[] = []
     const router = createRouter(
-      { [CREATED]: async () => { throw new DocsError(413, 'PUT /twake/sites/acme/members/: 413') } },
+      { [CREATED]: async () => { throw new DocsError(413, 'PUT /twake-service/sites/acme/members/: 413') } },
       silentLogger,
       (_type, outcome) => void outcomes.push(outcome)
     )

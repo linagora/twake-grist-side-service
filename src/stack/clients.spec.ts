@@ -36,7 +36,7 @@ describe('the Docs client', () => {
       baseUrl: 'http://docs',
       token: 't',
       fetch: async (url) =>
-        String(url).includes('/twake/grants/')
+        String(url).includes('/twake-service/grants/')
           ? json({ results: [grant], next: null })
           : json({ id: 'doc-1', title: 'T', parent_id: null, root_id: 'doc-1', deleted: false, owners: [], accessors: [], tree_accessors: [], grants: [grant] })
     })
@@ -101,14 +101,14 @@ describe('the Docs client', () => {
     await expect(docs.applyGesture('noroute', { field: 'trash', asOf: 'new', sub: 'alice' })).rejects.toMatchObject({ status: 404 })
     const detail = createDocsClient({ baseUrl: 'http://docs', token: 't', fetch: async () => json({ detail: 'No Document matches the given query.' }, 404) })
     await expect(detail.entryPoints(['alice'], 'gone')).rejects.toMatchObject({ status: 404, json: true })
-    expect(calls[0]).toEqual({ url: 'http://docs/twake/documents/doc-1/gestures/apply/', body: { field: 'title', as_of: 'new', sub: 'alice', title: 'T' } })
+    expect(calls[0]).toEqual({ url: 'http://docs/twake-service/documents/doc-1/gestures/apply/', body: { field: 'title', as_of: 'new', sub: 'alice', title: 'T' } })
     expect(await docs.copy('doc-1', { key: 'known', sub: 'alice', title: 'T' })).toEqual({ id: 'copy-1', created: false })
     expect(await docs.copy('doc-1', { key: 'new', sub: 'alice', title: 'T' })).toEqual({ id: 'copy-2', created: true })
     expect(await docs.copy('gone', { key: 'k', sub: 'alice', title: 'T' })).toBe(null)
     await expect(docs.copy('noroute', { key: 'k', sub: 'alice', title: 'T' })).rejects.toMatchObject({ status: 404 })
     // A person Docs does not know yet: retried, the copy is not dropped
     await expect(docs.copy('stranger', { key: 'k', sub: 'zoe', title: 'T' })).rejects.toMatchObject({ status: 404, reason: 'no_user' })
-    expect(calls.find((c) => c.url.endsWith('/copies/'))?.url).toBe('http://docs/twake/documents/doc-1/copies/')
+    expect(calls.find((c) => c.url.endsWith('/copies/'))?.url).toBe('http://docs/twake-service/documents/doc-1/copies/')
   })
 })
 

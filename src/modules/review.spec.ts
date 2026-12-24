@@ -364,7 +364,7 @@ describe('names, titles and ids (C9, minors)', () => {
     const urls: string[] = []
     const docs = createDocsClient({ baseUrl: 'http://docs', token: 't', fetch: (async (url: string) => (urls.push(url), new Response('{"grants":[]}', { status: 200 }))) as unknown as typeof globalThis.fetch })
     await docs.document('a/b?c')
-    expect(urls[0]).toBe('http://docs/twake/documents/a%2Fb%3Fc/')
+    expect(urls[0]).toBe('http://docs/twake-service/documents/a%2Fb%3Fc/')
   })
 
   it('an invalid date of an event is refused at the door', async () => {
@@ -789,7 +789,7 @@ describe('the paths of the clients (fuzz of 30/11, 10 and 12-minor)', () => {
     const r = recording()
     const docs = createDocsClient({ baseUrl: 'http://docs', token: 't', fetch: r.fetch })
     await docs.putGrantMembers('g?x=1#y/z', [], at(1))
-    expect(r.urls).toEqual(['http://docs/twake/grants/g%3Fx%3D1%23y%2Fz/members/'])
+    expect(r.urls).toEqual(['http://docs/twake-service/grants/g%3Fx%3D1%23y%2Fz/members/'])
   })
 
   it('an id "." or ".." is refused before any call', async () => {
@@ -1090,7 +1090,7 @@ describe('a gesture of the owner names her instance (dev, 10/12)', () => {
     expect((await docs.getDocument({ sub: owner.sub, instance: ALICE }, 'D')).userRole).toBe('owner')
     expect((await docs.getDocument({ sub: 'bob' }, 'D')).userRole).toBe('reader')
     await expect(docs.getDocument({ sub: 'carol' }, 'D')).rejects.toMatchObject({ status: 403 })
-    expect(urls[0]).toBe('http://grist/twake/documents/D/')
+    expect(urls[0]).toBe('http://grist/twake-service/documents/D/')
   })
 
   it('the client gives no role when two accounts of the document share the instance, and reads one given as a url', async () => {
