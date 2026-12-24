@@ -1,6 +1,8 @@
 # twake-grist-side-service
 
 Keeps the Drive pointers of the Grist documents in step with their accesses. It reads RabbitMQ events and calls Grist (the routes `/twake` of its Twake extension), ldap-rest and the locator. It writes to the stack by RabbitMQ commands only. It has no database.
+
+It also keeps one team site of Grist per organization of the Workplace: `organization.created` makes the site with the people ldap-rest gives the organization, `b2b.member.created|enabled|disabled|deleted` make a person join or leave it, and `b2b.organization.deleted` empties it. Members are written with the time of the event (the time the directory was read for a whole list), so Grist ignores a retry older than the last change about a person. The couple HMAC of the service needs to read `GET /v1/organizations` and `GET /v1/organizations/:id/users` of ldap-rest.
 ## Variables
 
 Required:

@@ -509,7 +509,7 @@ describe('the rules the first suite did not check', () => {
   it('the sub of the account wins over the twake id', async () => {
     const t = setup()
     await t.emit(PLATFORM.userCreated, { twakeId: 'twake-1', sub: 'sub-1', internalEmail: 'new@example.net', workplaceFqdn: 'new.example.net' })
-    expect(t.docs.calls).toContain('ensureUser:sub-1')
+    expect(t.docs.calls.some((c) => c.startsWith('ensureUser:sub-1@'))).toBe(true)
   })
 
   it('the group events and entry points of a document that is gone do not fail', async () => {

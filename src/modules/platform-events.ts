@@ -45,12 +45,19 @@ const driveState = z.object({
   at: z.string().min(1)
 })
 
-/** A time of the event, for the guards of Docs: the platform gives seconds or a date. */
-const timeOf = (value: string | number | undefined, event: Incoming): string => {
+/** How far ahead of the clock of the service a date may be: beyond, it would outrank every later change */
+const CLOCK_SKEW_MS = 5 * 60_000
+
+const usable = (date: Date | null): date is Date =>
+  // A date past the year 9999 is written "+020260-…", which Grist cannot read
+  !!date && !Number.isNaN(date.getTime()) && date.getUTCFullYear() >= 1 && date.getTime() <= Date.now() + CLOCK_SKEW_MS
+
+/** A time of the event, for the guards of Grist: the platform gives seconds or a date; else the event, else now. */
+export const timeOf = (value: string | number | undefined, event: Incoming): string => {
   const date = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : value ? new Date(value) : null
-  // A date past the year 9999 is written "+020260-…", which Docs cannot read: the time of the event stands for it
-  if (date && !Number.isNaN(date.getTime()) && date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999) return date.toISOString()
-  return event.time ?? new Date().toISOString()
+  if (usable(date)) return date.toISOString()
+  const sent = event.time ? new Date(event.time) : null
+  return usable(sent) ? sent.toISOString() : new Date().toISOString()
 }
 
 export const platformRoutes = (deps: {
@@ -105,7 +112,7 @@ export const platformRoutes = (deps: {
       const u = parse(userCreated, event)
       const sub = u.sub ?? u.twakeId
       try {
-        await docs.ensureUser({ sub, email: u.internalEmail, workplaceFqdn: u.workplaceFqdn, organizationId: u.organizationId })
+        await docs.ensureUser({ sub, email: u.internalEmail, workplaceFqdn: u.workplaceFqdn, organizationId: u.organizationId, at: timeOf(undefined, event) })
       } catch (err) {
         // The e-mail is another person's: no retry will change that
         if (err instanceof DocsError && err.status === 409) {
