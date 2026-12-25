@@ -386,8 +386,8 @@ export class FakeDocs implements Docs {
     site.deleted = true
   }
 
-  /** The workspaces of the shared drives, as Grist keeps them: a removed or destroyed drive stays so */
-  driveWorkspaces = new Map<string, DriveWorkspace & { state: 'live' | 'removed' | 'destroyed' }>()
+  /** The workspaces of the shared drives, as Grist keeps them: a drive no longer live never is again */
+  driveWorkspaces = new Map<string, DriveWorkspace & { state: 'live' | 'revoked' | 'removed' | 'destroyed' }>()
 
   async putDriveWorkspace(sharingId: string, drive: DriveWorkspace) {
     this.calls.push(`putDriveWorkspace:${sharingId}`)
@@ -397,12 +397,21 @@ export class FakeDocs implements Docs {
     this.driveWorkspaces.set(sharingId, { ...drive, state: 'live' })
   }
 
-  async removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean) {
-    this.calls.push(`removeDriveWorkspace:${sharingId}:${instance}`)
+  async removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string) {
+    this.calls.push(`removeDriveWorkspace:${sharingId}:${instance}:${permanent ? 'destroyed' : reason ?? '-'}`)
     const known = this.driveWorkspaces.get(sharingId)
+    const state = permanent ? 'destroyed' : reason === 'trashed' ? 'removed' : 'revoked'
     if (known?.state === 'destroyed' || (known?.state === 'removed' && !permanent)) return
+    if (known?.state === 'revoked' && state === 'revoked') return
     const tomb = { instance, organizationId: null, ownerEmail: null, name: '', rootId: '', at }
-    this.driveWorkspaces.set(sharingId, { ...(known ?? tomb), state: permanent ? 'destroyed' : 'removed' })
+    this.driveWorkspaces.set(sharingId, { ...(known ?? tomb), state })
+  }
+
+  async renameDriveWorkspace(sharingId: string, instance: string, name: string, at: string) {
+    this.calls.push(`renameDriveWorkspace:${sharingId}:${instance}`)
+    const known = this.driveWorkspaces.get(sharingId)
+    if (!known) throw new DocsError(404, 'no_drive', 'no_drive', true)
+    if (known.state === 'live' && known.at < at) this.driveWorkspaces.set(sharingId, { ...known, name, at })
   }
 
   async restoreDriveWorkspace(sharingId: string, instance: string, at: string) {
@@ -410,7 +419,7 @@ export class FakeDocs implements Docs {
     const known = this.driveWorkspaces.get(sharingId)
     if (!known) throw new DocsError(404, 'no_drive', 'no_drive', true)
     if (known.state === 'destroyed') throw new DocsError(409, 'destroyed', 'destroyed', true)
-    if (known.state === 'removed' && known.at < at) this.driveWorkspaces.set(sharingId, { ...known, state: 'live', at })
+    if (known.state === 'removed' && known.at < at) this.driveWorkspaces.set(sharingId, { ...known, state: 'revoked', at })
   }
 
   async getDocument(person: OnBehalf, id: string) {

@@ -102,9 +102,36 @@ describe('the workspace of a shared drive', () => {
     expect(t.docs.driveWorkspaces.get('team')?.state).not.toBe('live')
   })
 
-  it('goes to the trash with its drive, is deleted when the drive is destroyed, and never comes back', async () => {
+  it('stays with its owner when she stops sharing the drive, and goes to the trash with its root later', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'revoked' }, ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.state).toBe('revoked')
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(3), reason: 'trashed' }, ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.state).toBe('removed')
+    expect(t.docs.calls.filter((c) => c.startsWith('removeDriveWorkspace:'))).toEqual([
+      `removeDriveWorkspace:team:${ALICE}:revoked`, `removeDriveWorkspace:team:${ALICE}:trashed`
+    ])
+  })
+
+  it('passes a removal without reason, from an older stack, to Grist as it is', async () => {
     await t.emit(DRIVE.driveCreated, created(), ACME)
     await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2) }, ACME)
+    expect(t.docs.calls).toContain(`removeDriveWorkspace:team:${ALICE}:-`)
+    expect(t.docs.driveWorkspaces.get('team')?.state).toBe('revoked')
+  })
+
+  it('is renamed with its drive, and a drive Grist does not know is done with', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveRenamed, { sharing_id: 'team', instance: ALICE, name: 'Projet Beta', at: at(2) }, ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.name).toBe('Projet Beta')
+    await t.emit(DRIVE.driveRenamed, { sharing_id: 'unknown', instance: ALICE, name: 'Nobody', at: at(2) }, ACME)
+    expect(t.docs.calls).toContain(`renameDriveWorkspace:unknown:${ALICE}`)
+    await expect(t.emit(DRIVE.driveRenamed, { sharing_id: 'team', instance: ALICE, at: at(3) }, ACME)).rejects.toMatchObject({ name: 'MalformedEventError' })
+  })
+
+  it('goes to the trash with its root, is deleted when the drive is destroyed, and never comes back', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'trashed' }, ACME)
     expect(t.docs.driveWorkspaces.get('team')?.state).toBe('removed')
     await t.emit(DRIVE.driveState, created({ at: at(3) }), ACME)
     expect(t.docs.driveWorkspaces.get('team')?.state).toBe('removed')
@@ -114,9 +141,9 @@ describe('the workspace of a shared drive', () => {
 
   it('comes back out of the trash with the root of its drive, and an answer that there is nothing to restore is final', async () => {
     await t.emit(DRIVE.driveCreated, created(), ACME)
-    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2) }, ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'trashed' }, ACME)
     await t.emit(DRIVE.driveRestored, { sharing_id: 'team', instance: ALICE, at: at(3) }, ACME)
-    expect(t.docs.driveWorkspaces.get('team')?.state).toBe('live')
+    expect(t.docs.driveWorkspaces.get('team')?.state).toBe('revoked')
     expect(t.docs.calls).toContain(`restoreDriveWorkspace:team:${ALICE}`)
     await t.emit(DRIVE.driveDestroyed, { sharing_id: 'team', instance: ALICE, at: at(4) }, ACME)
     await t.emit(DRIVE.driveRestored, { sharing_id: 'team', instance: ALICE, at: at(5) }, ACME)
@@ -128,14 +155,16 @@ describe('the workspace of a shared drive', () => {
   it('names the instance of the drive to Grist when made, removed and destroyed', async () => {
     await t.emit(DRIVE.driveCreated, created(), ACME)
     expect(t.docs.driveWorkspaces.get('team')?.instance).toBe(ALICE)
-    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2) }, ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'trashed' }, ACME)
     await t.emit(DRIVE.driveDestroyed, { sharing_id: 'team', instance: ALICE, at: at(3) }, ACME)
-    expect(t.docs.calls.filter((c) => c.startsWith('removeDriveWorkspace:'))).toEqual([`removeDriveWorkspace:team:${ALICE}`, `removeDriveWorkspace:team:${ALICE}`])
+    expect(t.docs.calls.filter((c) => c.startsWith('removeDriveWorkspace:'))).toEqual([
+      `removeDriveWorkspace:team:${ALICE}:trashed`, `removeDriveWorkspace:team:${ALICE}:destroyed`
+    ])
     await expect(t.emit(DRIVE.driveRemoved, { sharing_id: 'team', at: at(4) }, ACME)).rejects.toMatchObject({ name: 'MalformedEventError' })
   })
 
   it('is never made for a drive whose removal came before its creation', async () => {
-    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2) }, ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'trashed' }, ACME)
     await t.emit(DRIVE.driveCreated, created(), ACME)
     expect(t.docs.driveWorkspaces.get('team')?.state).toBe('removed')
   })

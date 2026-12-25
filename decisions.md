@@ -67,6 +67,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the members of a drive find its documents together in Grist, and create there; Grist follows Drive, whose folder goes to the trash first and can come back from it.
 - Scope: needs `pointers.drive_events` on in the stack, or no workspace is ever removed. A lost creation is made again only when a describe is answered for the drive. The destruction is final in Grist, whatever its date. A restoration Grist answers it cannot do (drive unknown, destroyed, or workspace already purged after 30 days) is logged and acknowledged. Every call names the `instance` of the event, which Grist matches against the one that made the workspace. A drive without root, without owner e-mail, or whose `root_type` is `file` (a file shared alone) gets no workspace, only its members. A drive without `root_type` comes from a stack that does not tell it, and is taken for a folder.
 
+## 2026-12-25, [Product] The reason of a removal and the name of a drive go to Grist
+
+- Decision: superseding the removal of 2026-12-24, `drive.removed` passes its `reason` to `POST /twake-service/drives/:sharing_id/remove`: `revoked` (the owner stops sharing, the folder stays in her Drive) leaves the workspace to the owner alone, `trashed` (the folder went to the trash) puts it in the trash of Grist. `com.twake.drive.sharing.drive.renamed.v1` renames the workspace through `POST /twake-service/drives/:sharing_id/rename` (`instance`, `name`, `at`).
+- Decided by: Crash-- (CTO), 2026-12-25
+- Why: the owner keeps her Grist documents while she keeps the folder, and the members find the workspace under the name of the drive.
+- Scope: a removal without reason, from a stack before it, goes to Grist as it is, which keeps the workspace. A rename of a drive Grist does not know (404) is logged and acknowledged.
+
 ## 2026-12-28, [Architecture] A move back names the folder of the move it answers
 
 - Decision: the `ensure` that puts a pointer back after a refused move within an instance (a `fileId` and a `dirId`) also names `refusedDirId`, the `dir_id` of `com.twake.drive.file.moved.v1`. No other command carries it.

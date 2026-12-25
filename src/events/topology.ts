@@ -33,7 +33,8 @@ export const DRIVE = {
   driveCreated: 'com.twake.drive.sharing.drive.created.v1',
   driveRemoved: 'com.twake.drive.sharing.drive.removed.v1',
   driveDestroyed: 'com.twake.drive.sharing.drive.destroyed.v1',
-  driveRestored: 'com.twake.drive.sharing.drive.restored.v1'
+  driveRestored: 'com.twake.drive.sharing.drive.restored.v1',
+  driveRenamed: 'com.twake.drive.sharing.drive.renamed.v1'
 } as const
 
 export const PLATFORM = {

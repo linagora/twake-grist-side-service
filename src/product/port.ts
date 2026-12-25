@@ -184,10 +184,13 @@ export interface Docs {
    */
   putDriveWorkspace(sharingId: string, drive: DriveWorkspace): Promise<void>
   /**
-   * Admin: the drive is removed, its workspace goes to the trash; `permanent`, it is deleted for good. Both are final.
+   * Admin: the drive is removed. `reason` revoked (or none), its owner keeps the workspace and the members lose it;
+   * trashed, the workspace goes to the trash; `permanent`, it is deleted for good, which is final.
    * `instance`: the owner's, which must be the one that made the workspace
    */
-  removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean): Promise<void>
+  removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string): Promise<void>
+  /** Admin: the drive is renamed, its workspace too when live and newer. DocsError 404 for a drive Grist does not know */
+  renameDriveWorkspace(sharingId: string, instance: string, name: string, at: string): Promise<void>
   /**
    * Admin: the root of a removed drive is back from the trash, its workspace comes back out of the trash. DocsError
    * 404 for a drive Grist does not know, 409 for a destroyed one or another instance, 410 for a workspace already purged

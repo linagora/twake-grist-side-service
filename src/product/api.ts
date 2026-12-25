@@ -148,8 +148,11 @@ export const createDocsClient = (options: {
         instance: d.instance, organization_id: d.organizationId, owner_email: d.ownerEmail, name: d.name, root_id: d.rootId, at: d.at
       })
     },
-    async removeDriveWorkspace(sharingId, instance, at, permanent) {
-      await call('POST', admin(`/drives/${segment(sharingId)}/remove`), { instance, at, permanent })
+    async removeDriveWorkspace(sharingId, instance, at, permanent, reason) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/remove`), { instance, at, permanent, reason })
+    },
+    async renameDriveWorkspace(sharingId, instance, name, at) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/rename`), { instance, name, at })
     },
     async restoreDriveWorkspace(sharingId, instance, at) {
       await call('POST', admin(`/drives/${segment(sharingId)}/restore`), { instance, at })
