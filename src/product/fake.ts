@@ -14,6 +14,10 @@ interface FakeDoc {
   accesses: Map<string, FakeAccess>
 }
 
+const emailOf = (m: Member) => (m.email ? { email: m.email.toLowerCase() } : {})
+/** The key of a member here: the e-mail, else the instance. Docs itself matches the instance first */
+const identityOf = (m: Member) => m.email?.toLowerCase() ?? m.workplace_fqdn!
+
 interface FakeMember extends Member {
   at: string
   removed: boolean
@@ -115,7 +119,7 @@ export class FakeDocs implements Docs {
         g.document_id === docId &&
         g.source_kind === 'shared_drive' &&
         [...g.members.values()].some(
-          (m) => !m.removed && (m.email.toLowerCase() === person.email.toLowerCase() || (!!m.workplace_fqdn && m.workplace_fqdn === person.workplace_fqdn))
+          (m) => !m.removed && (m.email?.toLowerCase() === person.email.toLowerCase() || (!!m.workplace_fqdn && m.workplace_fqdn === person.workplace_fqdn))
         )
     )
   }
@@ -198,8 +202,8 @@ export class FakeDocs implements Docs {
       for (const m of g.members.values()) {
         if (m.removed) continue
         count++
-        const sub = this.subOf(m.email)
-        if (!sub) continue
+        const sub = m.email ? this.subOf(m.email) : this.ownerOf(m.workplace_fqdn!)
+        if (!sub || sub === 'none' || sub === 'refused') continue
         const role: Role = m.read_only ? 'reader' : g.role === 'owner' ? 'administrator' : g.role
         const current = wanted.get(sub)
         if (!current || RANK[role] > RANK[current]) wanted.set(sub, role)
@@ -230,12 +234,12 @@ export class FakeDocs implements Docs {
     if (!g) throw new DocsError(404, 'not found')
     if (g.membersAsOf && asOf < g.membersAsOf) throw new DocsError(409, 'older than the last members')
     g.membersAsOf = asOf
-    const listed = new Set(members.map((m) => m.email.toLowerCase()))
-    for (const [email, m] of g.members) if (!listed.has(email) && m.at < asOf) m.removed = true
+    const listed = new Set(members.map(identityOf))
+    for (const [key, m] of g.members) if (!listed.has(key) && m.at < asOf) m.removed = true
     for (const m of members) {
-      const existing = g.members.get(m.email.toLowerCase())
+      const existing = g.members.get(identityOf(m))
       if (existing && existing.at > asOf) continue
-      g.members.set(m.email.toLowerCase(), { ...m, email: m.email.toLowerCase(), at: asOf, removed: false })
+      g.members.set(identityOf(m), { ...m, ...emailOf(m), at: asOf, removed: false })
     }
     return this.recompute(g.document_id)
   }
@@ -248,9 +252,9 @@ export class FakeDocs implements Docs {
       if (g.membersAsOf && asOf < g.membersAsOf) continue
       const kept = [...g.members.values()].filter((m) => !m.removed)
       const same =
-        kept.length === new Set(members.map((m) => m.email.toLowerCase())).size &&
+        kept.length === new Set(members.map(identityOf)).size &&
         members.every((m) => {
-          const row = g.members.get(m.email.toLowerCase())
+          const row = g.members.get(identityOf(m))
           return (
             row && !row.removed && !!row.read_only === !!m.read_only && (!m.sub || row.sub === m.sub) &&
             (!m.workplace_fqdn || row.workplace_fqdn?.toLowerCase() === m.workplace_fqdn.toLowerCase())
@@ -286,10 +290,10 @@ export class FakeDocs implements Docs {
       if (g.source_kind !== source.kind || g.source_id !== source.id) continue
       for (const [list, removed] of [[change.add, false], [change.remove, true]] as const) {
         for (const m of list) {
-          const key = m.email.toLowerCase()
+          const key = identityOf(m)
           const existing = g.members.get(key)
           if (existing && existing.at > at) continue
-          g.members.set(key, { ...existing, ...m, email: key, at, removed })
+          g.members.set(key, { ...existing, ...m, ...emailOf(m), at, removed })
         }
       }
       reports.push(this.recompute(g.document_id))
@@ -393,12 +397,12 @@ export class FakeDocs implements Docs {
       const asOf = g.arrived?.members_as_of
       if (entered && asOf && !(entered.membersAsOf && asOf < entered.membersAsOf)) {
         entered.membersAsOf = asOf
-        const listed = new Set((g.arrived!.members ?? []).map((m) => m.email.toLowerCase()))
-        for (const [email, m] of entered.members) if (!listed.has(email) && m.at < asOf) m.removed = true
+        const listed = new Set((g.arrived!.members ?? []).map(identityOf))
+        for (const [key, m] of entered.members) if (!listed.has(key) && m.at < asOf) m.removed = true
         for (const m of g.arrived!.members ?? []) {
-          const existing = entered.members.get(m.email.toLowerCase())
+          const existing = entered.members.get(identityOf(m))
           if (existing && existing.at > asOf) continue
-          entered.members.set(m.email.toLowerCase(), { ...m, email: m.email.toLowerCase(), at: asOf, removed: false })
+          entered.members.set(identityOf(m), { ...m, ...emailOf(m), at: asOf, removed: false })
         }
       }
       this.recompute(documentId)
