@@ -201,6 +201,7 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     instance: ACME,
     name: 'D.grist',
     metadata: { externalId: 'D' },
+    dir_id: 'team-root',
     drive_id: 'team',
     drive_name: 'Team',
     ...(actor ? { actor: { sub: actor } } : {}),

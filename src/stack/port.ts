@@ -11,6 +11,8 @@ export interface PointerItem {
   name?: string
   role?: string
   dirId?: string
+  /** On an ensure with a fileId and a dirId, and no other: the folder of the refused move, which the file must still be in to go back */
+  refusedDirId?: string
   member?: string
   /** On an ensure with a dirId, told back by the event of the creation of the file in that folder, and by no other */
   proof?: string
