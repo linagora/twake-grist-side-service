@@ -52,3 +52,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: agent (orchestrator), to be confirmed by Crash-- (CTO)
 - Why: the stack (linagora/cozy-stack#5747 to #5750) applies a command only when its user-id is one of `pointers.senders`, and the broker refuses a user-id that is not the connected user. A command without one went to the dead letter queue.
 - Scope: that user must be listed in `pointers.senders` of the stack. A replayed message gets the user of the replaying connection, not the one of the first message.
+
+## 2026-12-28, [Architecture] A move back names the folder of the move it answers
+
+- Decision: the `ensure` that puts a pointer back after a refused move within an instance (a `fileId` and a `dirId`) also names `refusedDirId`, the `dir_id` of `com.twake.drive.file.moved.v1`. No other command carries it.
+- Decided by: the session of the cozy-stack pointers (the contract of linagora/cozy-stack#5761)
+- Why: the stack puts the pointer back only while it is still in that folder, so a late refusal does not undo a later move.
+- Scope: deploy this service before the stack that requires the field. A stack before linagora/cozy-stack#5761 decodes the field without reading it, but it refuses a whole batch that holds a command with a `fileId`, this one or any other the service already sends.
