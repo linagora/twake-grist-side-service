@@ -59,3 +59,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: the session of the cozy-stack pointers (the contract of linagora/cozy-stack#5761)
 - Why: the stack puts the pointer back only while it is still in that folder, so a late refusal does not undo a later move.
 - Scope: deploy this service before the stack that requires the field. A stack before linagora/cozy-stack#5761 decodes the field without reading it, but it refuses a whole batch that holds a command with a `fileId`, this one or any other the service already sends.
+
+## 2026-12-29, [Architecture] Two entries of one person in a drive keep the stronger right
+
+- Decision: in the full list of the members of a drive (`sharing.drive.state`, a move into a drive), two ready entries with the same e-mail give one member, who can write if one of them can. An entry that is not ready gives no right.
+- Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
+- Why: Grist keeps one line per e-mail and drive, and writes the list in its order: the last entry won, so a person with a write entry then a read entry lost the write.
+- Scope: the members events (`member.added`, `member.updated`, `member.removed`) apply entry by entry; the stack publishes the right that holds for all the entries of one person, same instance or same e-mail, and a removal under each of her e-mails (linagora/cozy-stack#5768), and the full list brings them back in step.
