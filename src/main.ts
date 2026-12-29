@@ -47,7 +47,7 @@ const main = async () => {
   const pointers = createPointers({ docs, stack, directory, options, logger })
   const grants = createGrants({ docs, stack, directory, pointers, logger })
   const routes = {
-    ...docsRoutes({ docs, pointers, grants, options, logger }),
+    ...docsRoutes({ docs, pointers, grants, directory, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
     ...platformRoutes({ docs, pointers, grants, logger })
   }
