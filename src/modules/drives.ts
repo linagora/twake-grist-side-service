@@ -25,6 +25,8 @@ const driveState = z.object({
   file_ids: z.array(z.string()).optional(),
   /** absent from older stacks, whose drives are all folders */
   root_type: z.string().optional(),
+  /** in the reply to a describe only: the owner revoked the drive */
+  ended: z.boolean().optional(),
   members: driveMemberList,
   at: z.string().min(1)
 })
@@ -47,6 +49,11 @@ export const driveWorkspaceRoutes = (deps: { docs: Docs; grants: Grants; sites: 
     const at = timeOf(s.at, event)
     // The members first: the documents of the drive must not wait for its workspace
     await grants.driveState({ sharing_id: s.sharing_id, members: s.members, at })
+    // As a revocation, in case its `drive.removed` was lost; Grist ignores it for a drive no longer live
+    if (s.ended) {
+      await docs.removeDriveWorkspace(s.sharing_id, s.instance, at, false, 'revoked')
+      return
+    }
     const rootId = s.file_ids?.[0]
     const ownerEmail = s.members.find((m) => m.status === 'owner')?.email ?? null
     if (!rootId || (!event.org && !ownerEmail)) {

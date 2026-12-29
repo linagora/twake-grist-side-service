@@ -404,7 +404,7 @@ export class FakeDocs implements Docs {
     if (known?.state === 'destroyed' || (known?.state === 'removed' && !permanent)) return
     if (known?.state === 'revoked' && state === 'revoked') return
     const tomb = { instance, organizationId: null, ownerEmail: null, name: '', rootId: '', at }
-    this.driveWorkspaces.set(sharingId, { ...(known ?? tomb), state })
+    this.driveWorkspaces.set(sharingId, { ...(known ?? tomb), state, at })
   }
 
   async renameDriveWorkspace(sharingId: string, instance: string, name: string, at: string) {

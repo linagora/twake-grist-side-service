@@ -168,4 +168,32 @@ describe('the workspace of a shared drive', () => {
     await t.emit(DRIVE.driveCreated, created(), ACME)
     expect(t.docs.driveWorkspaces.get('team')?.state).toBe('removed')
   })
+
+  // The answer of the stack to a describe of a drive its owner revoked
+  const ended = (s: number) => created({ ended: true, name: undefined, file_ids: [], members: [], at: at(s) })
+  const removals = () => t.docs.calls.filter((c) => c.startsWith('removeDriveWorkspace:'))
+
+  it('is taken back to its owner when the stack tells the drive ended', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveState, ended(2), ACME)
+    expect(t.docs.calls).toContain('putSourceMembers:team:')
+    expect(removals()).toEqual([`removeDriveWorkspace:team:${ALICE}:revoked`])
+    expect(t.docs.driveWorkspaces.get('team')).toMatchObject({ state: 'revoked', at: at(2) })
+  })
+
+  it('is left as it is when the end of its drive is told again', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveState, ended(2), ACME)
+    await t.emit(DRIVE.driveState, ended(3), ACME)
+    expect(removals()).toHaveLength(2)
+    expect(t.docs.driveWorkspaces.get('team')).toMatchObject({ state: 'revoked', at: at(2) })
+  })
+
+  it('stays in the trash when the end of its drive is told after its root went there', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    await t.emit(DRIVE.driveRemoved, { sharing_id: 'team', instance: ALICE, at: at(2), reason: 'trashed' }, ACME)
+    await t.emit(DRIVE.driveState, ended(3), ACME)
+    expect(removals()).toEqual([`removeDriveWorkspace:team:${ALICE}:trashed`, `removeDriveWorkspace:team:${ALICE}:revoked`])
+    expect(t.docs.driveWorkspaces.get('team')).toMatchObject({ state: 'removed', at: at(2) })
+  })
 })

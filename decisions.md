@@ -95,6 +95,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the pointer waited for the next resynchronisation, and the folder a person chose comes first.
 - Scope: `document.created` with a placement. A stack without linagora/cozy-stack#5752 refuses that command, as it does for a creator Grist knows.
 
+## 2026-12-29, [Architecture] A drive the stack tells ended keeps its grants and leaves its workspace to its owner
+
+- Decision: on a `drive.state` with `ended: true`, the service gives Grist the empty list of members at `at`, then removes the workspace of the drive with the reason `revoked`. The grants of the drive are kept, without members, and grants without members are not cleaned up for now.
+- Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
+- Why: the list is dated and guarded as any other, which the removal of a grant is not. The removal of the workspace does what `drive.removed` does, when that event did not come.
+- Scope: `ended` is sent in reply to a describe only, so it follows the night pass. Grist ignores the removal for a drive that is no longer live. For a drive Grist never knew, the removal writes one `revoked` row in `twake_drives`, which changes nothing else.
+
 ## 2026-12-30, [Product] A copy by a person who reads a document by its link alone differs from Docs (open)
 
 - Decision: not taken. Today a person who reads a Grist document by its link alone has no role of her own: Grist lists her on no document and refuses her a copy, so the copy she makes in Drive goes to the trash. Docs gives her a copy of her own (linagora/twake-docs-side-service#17). Whether Grist does the same is an open question for Crash-- (CTO).
