@@ -178,6 +178,27 @@ describe('a forged pointer does not give a drive a document it cannot read (B1)'
     expect([...t.docs.docs.keys()].filter((id) => id.startsWith('MINE-copy'))).toHaveLength(1)
   })
 
+  it('a copy is tried again, not trashed, when Grist does not say whether the person reads the source', async () => {
+    const t = setup()
+    t.docs.addDoc('MINE', 'Mine', { accesses: { alice: 'owner' } })
+    const copied = { id: 'c2', instance: ALICE, name: 'Mine (copie).grist', metadata: { externalId: 'MINE', externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) }
+    // A route Grist does not have yet, as while the service and Grist are not both deployed
+    vi.spyOn(t.docs, 'getDocument').mockRejectedValueOnce(new DocsError(404, 'GET /twake-service/documents/MINE/: 404'))
+    await expect(t.emit(DRIVE.fileCopied, copied)).rejects.toMatchObject({ status: 404 })
+    expect(t.stack.sent).toEqual([])
+    await t.emit(DRIVE.fileCopied, copied)
+    expect([...t.docs.docs.keys()].filter((id) => id.startsWith('MINE-copy'))).toHaveLength(1)
+  })
+
+  it('a copy goes to the trash when Grist says the person has no access to the source, or that it is gone', async () => {
+    for (const [id, source] of [['c3', 'SECRET'], ['c4', 'GONE']]) {
+      const t = setup()
+      t.docs.addDoc('SECRET', 'Secret', { accesses: { bob: 'owner' } })
+      await t.emit(DRIVE.fileCopied, { id, instance: ALICE, name: 'x.grist', metadata: { externalId: source, externalCopyOf: 'o' }, actor: { sub: 'alice' }, written_by: 'drive', updated_at: at(1) })
+      expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'trash', fileId: id })])
+    }
+  })
+
   it('a move without actor between two drives is refused when the drive left holds no grant on the document', async () => {
     const t = setup()
     t.docs.addDoc('SECRET', 'Secret', { accesses: { alice: 'owner' } })

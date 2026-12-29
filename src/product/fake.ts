@@ -386,20 +386,16 @@ export class FakeDocs implements Docs {
     site.deleted = true
   }
 
-  private requireUser(sub: string) {
-    if (!this.people.has(sub)) throw new DocsError(401, 'Unknown user.')
-  }
-
   async getDocument(person: OnBehalf, id: string) {
     // As Docs: the instance, when given, names the person, whatever the sub of the stack
     const found = person.instance ? this.ownerOf(person.instance) : person.sub
-    if (found === 'none' || found === 'refused') throw new DocsError(401, 'Unknown user.')
-    const sub = found
-    this.requireUser(sub)
-    const doc = this.docs.get(id)
-    if (!doc) throw new DocsError(404, 'not found')
-    const role = this.roleOf(id, sub)
-    if (!role) throw new DocsError(403, 'forbidden')
+    // As the client: nobody found among the people of the document is no access
+    const noAccess = () => new DocsError(403, `${person.sub} has no single access to ${id}`, 'no_access', true)
+    if (!this.docs.has(id)) throw new DocsError(404, 'no_document', 'no_document', true)
+    if (found === 'none' || found === 'refused' || !this.people.has(found)) throw noAccess()
+    const doc = this.docs.get(id)!
+    const role = this.roleOf(id, found)
+    if (!role) throw noAccess()
     return { id, title: doc.title, userRole: role, deleted: this.isDeleted(id) }
   }
 
