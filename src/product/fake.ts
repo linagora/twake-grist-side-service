@@ -397,9 +397,10 @@ export class FakeDocs implements Docs {
     this.driveWorkspaces.set(sharingId, { ...drive, state: 'live' })
   }
 
-  async removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string) {
+  async removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string, orgDrive?: boolean) {
     this.calls.push(`removeDriveWorkspace:${sharingId}:${instance}:${permanent ? 'destroyed' : reason ?? '-'}`)
     const known = this.driveWorkspaces.get(sharingId)
+    if (known && orgDrive !== undefined) known.orgDrive = orgDrive
     const state = permanent ? 'destroyed' : reason === 'trashed' ? 'removed' : 'revoked'
     if (known?.state === 'destroyed' || (known?.state === 'removed' && !permanent)) return
     if (known?.state === 'revoked' && state === 'revoked') return

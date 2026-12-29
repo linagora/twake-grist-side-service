@@ -62,6 +62,8 @@ export interface DriveWorkspace {
   /** The root folder of the drive, where the pointers of the documents made in the workspace go */
   rootId: string
   at: string
+  /** `org_drive` of the state of the drive: an organization owns it. Absent from events that do not carry it */
+  orgDrive?: boolean
 }
 
 export interface DocumentInfo {
@@ -188,7 +190,7 @@ export interface Docs {
    * trashed, the workspace goes to the trash; `permanent`, it is deleted for good, which is final.
    * `instance`: the owner's, which must be the one that made the workspace
    */
-  removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string): Promise<void>
+  removeDriveWorkspace(sharingId: string, instance: string, at: string, permanent: boolean, reason?: string, orgDrive?: boolean): Promise<void>
   /** Admin: the drive is renamed, its workspace too when live and newer. DocsError 404 for a drive Grist does not know */
   renameDriveWorkspace(sharingId: string, instance: string, name: string, at: string): Promise<void>
   /**

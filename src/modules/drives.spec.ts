@@ -196,4 +196,16 @@ describe('the workspace of a shared drive', () => {
     expect(removals()).toEqual([`removeDriveWorkspace:team:${ALICE}:trashed`, `removeDriveWorkspace:team:${ALICE}:revoked`])
     expect(t.docs.driveWorkspaces.get('team')).toMatchObject({ state: 'removed', at: at(2) })
   })
+
+  it('gives Grist the org_drive of the state of a drive, at its end too', async () => {
+    await t.emit(DRIVE.driveState, created({ org_drive: false }), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBe(false)
+    await t.emit(DRIVE.driveState, created({ ended: true, file_ids: [], members: [], org_drive: true, at: at(2) }), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBe(true)
+  })
+
+  it('gives Grist no org_drive for an event that has none', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBeUndefined()
+  })
 })
