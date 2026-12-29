@@ -48,6 +48,8 @@ Optional, with their defaults in `src/config.ts`:
   RABBITMQ_URL=amqp://... node dist/replay-dlq.js
   ```
 
+  The user of `RABBITMQ_URL` needs the right to write on the default exchange (`amq.default` in the write pattern of its permissions). A user limited to the `drive` exchange and the queues of the service is refused (403), and the messages stay in the dead letter queue.
+
   A pass reads the messages the dead letter queue holds when it starts, once each. Each is published on the queue of the service alone (default exchange, the queue name as routing key), with the user of the connection as its `user-id` (not the one of the dead message), with the exchange and routing key it first came in by, read in `x-death`, in the `x-replayed-from` header, and is removed from the dead letter queue. The other consumers of that exchange do not get it again. A message whose origin is unknown, whose body is not JSON, or that the broker does not take, stays in the queue. One that fails again goes back to the queue's tail and waits for the next pass.
 - Handlers are idempotent, and the guards of Grist and of the stack refuse an older gesture, so a replay late changes nothing it should not.
 
