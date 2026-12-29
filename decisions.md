@@ -66,3 +66,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
 - Why: Grist keeps one line per e-mail and drive, and writes the list in its order: the last entry won, so a person with a write entry then a read entry lost the write.
 - Scope: the members events (`member.added`, `member.updated`, `member.removed`) apply entry by entry; the stack publishes the right that holds for all the entries of one person, same instance or same e-mail, and a removal under each of her e-mails (linagora/cozy-stack#5768), and the full list brings them back in step.
+
+## 2026-12-29, [Architecture] A creation whose creator has no instance in Grist looks them up in the directory
+
+- Decision: when Grist knows no instance for the creator of a document created from Drive, the creation looks it up in the directory by e-mail and writes the pointer where they created it, with the proof. A creator the directory does not know either is brought in step, without the folder.
+- Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
+- Why: the pointer waited for the next resynchronisation, and the folder a person chose comes first.
+- Scope: `document.created` with a placement. A stack without linagora/cozy-stack#5752 refuses that command, as it does for a creator Grist knows.

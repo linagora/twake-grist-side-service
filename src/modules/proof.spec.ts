@@ -26,7 +26,7 @@ const setup = () => {
   const directory = new FakeDirectory()
   const pointers = createPointers({ docs, stack, directory, options, logger })
   const grants = createGrants({ docs, stack, directory, pointers, logger })
-  const routes: Record<string, Handler> = { ...docsRoutes({ docs, pointers, grants, options, logger }), ...driveRoutes({ docs, pointers, options, logger }) }
+  const routes: Record<string, Handler> = { ...docsRoutes({ docs, pointers, grants, directory, options, logger }), ...driveRoutes({ docs, pointers, options, logger }) }
   for (const who of ['alice', 'bob', 'owen']) docs.addUser(who, `${who}@example.net`)
   const emit = (type: string, payload: object) => routes[type]!({ source: 't', id: 'e', type, payload: { updated_at: at(0), ...(type.startsWith('com.twake.drive.file.') && { mime: options.mime }), ...payload }, time: at(0) } as Incoming)
   /** The stack tells the files it created for the service, each once */
@@ -43,7 +43,7 @@ const setup = () => {
   }
   const resync = createResync({ docs, pointers, grants, batchSize: 200, logger })
   const drives = (doc: string) => [...docs.grantsById.values()].filter((g) => g.document_id === doc).map((g) => g.source_id)
-  return { docs, stack, emit, echoes, echo, told, resync, drives }
+  return { docs, stack, directory, emit, echoes, echo, told, resync, drives }
 }
 
 describe('the grant of a drive on a document created there', () => {
@@ -89,6 +89,37 @@ describe('the grant of a drive on a document created there', () => {
     given()
     await t.emit(DRIVE.fileCreated, { id: 'p', instance: BOB, name: 'M', metadata: { externalId: 'M' }, drive_id: 'bob-docs', written_by: options.app, actor: { sub: 'bob' } })
     expect(t.drives('M')).toEqual([])
+  })
+
+  it.each(['bücher.example.net', 'xn--bcher-kva.example.net'])('takes a placement on %s for the instance of the creator', async (placed) => {
+    const home = 'xn--bcher-kva.example.net'
+    t.docs.addUser('alice', 'alice@example.net', home)
+    await create(placed, 'mine')
+    expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', instance: home, role: 'owner', dirId: 'mine', proof: expect.any(String) })])
+  })
+
+  describe('a creator Grist knows no instance for', () => {
+    beforeEach(() => t.docs.addUser('alice', 'alice@example.net', null))
+
+    it('gets the pointer in the chosen folder, with the proof, from the instance of the directory', async () => {
+      t.directory.located.set('alice@example.net', 'Alice.Example.NET')
+      await create(ALICE, 'mine')
+      expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', instance: ALICE, role: 'owner', dirId: 'mine', proof: expect.any(String) })])
+    })
+
+    it('puts the pointer and the grant in the drive she created in', async () => {
+      t.directory.located.set('alice@example.net', 'Alice.Example.NET')
+      await create()
+      expect(t.stack.sent).toEqual([expect.objectContaining({ op: 'ensure', instance: ACME, dirId: 'x-root', member: ALICE, proof: expect.any(String) })])
+      await t.echoes()
+      expect(t.drives('M')).toEqual(['x'])
+    })
+
+    it('is brought in step, without the folder, when the directory knows no instance either', async () => {
+      await create()
+      expect(t.docs.calls).toContain('entryPoints:alice@M')
+      expect(t.stack.sent).toEqual([])
+    })
   })
 
   it('C: is not posed by the pointer a refused move puts back, once the owner took the document out', async () => {
