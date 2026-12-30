@@ -114,7 +114,8 @@ export const driveRoutes = (deps: {
     try {
       return (await docs.getDocument(person, docId)).userRole
     } catch (err) {
-      if (err instanceof DocsError) return null
+      // Only a certain refusal of Grist counts: any other answer (a route it does not have yet) is tried again
+      if (err instanceof DocsError && ((err.status === 403 && err.reason === 'no_access') || (err.status === 404 && err.reason === 'no_document'))) return null
       throw err
     }
   }

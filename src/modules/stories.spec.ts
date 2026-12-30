@@ -13,6 +13,7 @@ import { createGrants, groupDocId } from './grants/grants.ts'
 import { platformRoutes } from './platform-events.ts'
 import { createPointers } from './pointers/reconcile.ts'
 import { createResync } from './resync/resync.ts'
+import { createSites } from './sites.ts'
 
 const logger = pino({ level: 'silent' })
 const options = { suffix: '.grist', mime: 'application/vnd.twake.grist', folder: 'Grist', app: 'grist-side-service',batchSize: 200 }
@@ -50,7 +51,7 @@ const setup = (batchSize = 200) => {
       if (state) await emit(DRIVE.driveState, state)
     }
   }
-  const resync = createResync({ docs, pointers, grants, batchSize, logger })
+  const resync = createResync({ docs, pointers, grants, sites: createSites({ docs, directory, logger }), batchSize, logger })
   for (const who of ['alice', 'bob', 'erin', 'frank']) docs.addUser(who, `${who}@example.net`)
   return { docs, stack, directory, emit, answer, resync }
 }
