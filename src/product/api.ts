@@ -130,6 +130,8 @@ export const createDocsClient = (options: {
         workplace_fqdn: user.workplaceFqdn,
         organization_id: user.organizationId
       }),
+    changeEmail: (change) =>
+      call('POST', admin('/users/email/'), { previous_email: change.previousEmail, email: change.email, as_of: change.asOf }),
 
     /**
      * Grist has no API on behalf of a person for the service: her role is read in the people of the document, found

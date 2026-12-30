@@ -336,6 +336,17 @@ export class FakeDocs implements Docs {
     return { id: user.sub, created }
   }
 
+  // shortcut: keeps no table of changes and moves no member row; enough for the handler
+  async changeEmail(change: { previousEmail: string; email: string; asOf: string }) {
+    this.calls.push(`email:${change.previousEmail}>${change.email}`)
+    const [from, to] = [change.previousEmail.toLowerCase(), change.email.toLowerCase()]
+    if (from === to) return { changed: false }
+    const holders = [...this.people.values()].filter((p) => [from, to].includes(p.email.toLowerCase()))
+    if (holders.length > 1) throw new DocsError(409, 'another account holds the new e-mail', undefined, true)
+    for (const p of holders) p.email = to
+    return { changed: true }
+  }
+
   private requireUser(sub: string) {
     if (!this.people.has(sub)) throw new DocsError(401, 'Unknown user.')
   }
