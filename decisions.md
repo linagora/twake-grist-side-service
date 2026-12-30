@@ -73,3 +73,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
 - Why: the pointer waited for the next resynchronisation, and the folder a person chose comes first.
 - Scope: `document.created` with a placement. A stack without linagora/cozy-stack#5752 refuses that command, as it does for a creator Grist knows.
+
+## 2026-12-30, [Product] A copy by a person who reads a document by its link alone differs from Docs (open)
+
+- Decision: not taken. Today a person who reads a Grist document by its link alone has no role of her own: Grist lists her on no document and refuses her a copy, so the copy she makes in Drive goes to the trash. Docs gives her a copy of her own (linagora/twake-docs-side-service#17). Whether Grist does the same is an open question for Crash-- (CTO).
+- Decided by: nobody yet, written by an agent session (Claude Code), 2026-12-30; open question for Crash-- (CTO)
+- Why: written so that the difference with Docs is known while the question is open. Doing as Docs would change Grist, where the copy reads the role of the person, and this service.
+- Scope: copies made in Drive of a Grist document. Nothing changes in the code.
