@@ -94,3 +94,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
 - Why: Grist keeps one row per e-mail, and the event is what tells that two e-mails stand for one member.
 - Scope: the members events of a drive (linagora/cozy-stack#5776). Deploy this service before the stack sends member events with `previous_email`.
+
+## 2026-12-30, [Architecture] A sync longer than the stack takes is not sent
+
+- Decision: a full `sync` of more than 10 000 entries is not sent. It is logged as an error, and the night pass counts it as a failure, so the job exits with 1.
+- Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
+- Why: the stack applies nothing of such a list ([`MaxWanted`](https://github.com/linagora/cozy-stack/blob/76534ee6b3731153091e3fe3364e77db2d36572a/model/pointer/command.go#L59)), so the pointers of that person were no longer repaired while the pass reported no failure. The pointer ADR of the stack asks to skip that `sync` and report it ([ADR 012](https://github.com/linagora/cozy-stack/blob/bedf29c45f882a346f0c1091f069f65031336ee5/docs/adr/012-adr-external-document-pointers.md?plain=1#L288)).
+- Scope: on an event the log line is the only report. The pointers of that person stay as they are.
