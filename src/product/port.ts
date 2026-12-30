@@ -153,6 +153,8 @@ export interface Docs {
   poseDriveGrant(docId: string, by: { creationProof: string } | { copyKey: string }, asOf: string, drive?: DriveGrant): Promise<boolean>
   deleteGrant(docId: string, grantId: string): Promise<void>
   ensureUser(user: { sub: string; email: string; workplaceFqdn?: string; organizationId?: string }): Promise<{ id: string; created: boolean }>
+  /** Admin: a person's e-mail changed in the directory; a 409 when two accounts hold the e-mails of this person */
+  changeEmail(change: { previousEmail: string; email: string; asOf: string }): Promise<{ changed: boolean }>
 
   /** The role of a person, found by her instance when given, as the sub of the stack may not be the one of Grist */
   getDocument(person: OnBehalf, id: string): Promise<DocSummary>
