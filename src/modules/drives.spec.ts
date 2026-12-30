@@ -233,6 +233,13 @@ describe('the end of a drive whose state names its owner', () => {
     expect([t.stack.names(ALICE), t.stack.names('bob.example.net')]).toEqual([['Notes.grist'], []])
   })
 
+  it('gives her the pointer at the end of a drive Grist had no list of, where no report names her', async () => {
+    t.docs.addDoc('M', 'Minutes', { accesses: { alice: 'owner' } })
+    t.docs.addGrant('M', { source_kind: 'shared_drive', source_id: 'unheard', role: 'editor', owner_instance: ALICE })
+    await t.emit(DRIVE.driveState, ended(2, { sharing_id: 'unheard' }))
+    expect(t.stack.names(ALICE)).toEqual(['Minutes.grist'])
+  })
+
   it('reads the address of the owner, sent with a trailing slash, as her instance', async () => {
     const sent = vi.spyOn(t.docs, 'putSourceMembers')
     await t.emit(DRIVE.driveState, ended(2, { owner: { ...owner, member: `https://${ALICE}/` } }))

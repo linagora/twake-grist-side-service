@@ -129,3 +129,11 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO).
 - Why: nobody is in an ended drive, and its owner holds its documents by herself.
 - Scope: a state without `owner`, from an older stack, is applied as before.
+
+## 2026-12-30, [Architecture] The state of a drive brings its members in step within its documents
+
+- Decision: on `sharing.drive.state`, the members of the drive are brought in step only within the documents Grist reports, and with them the owner an ended drive names apart. A move into a drive with `drive_members` brings them in step at once, within the document moved. No full `sync` of each member is sent.
+- Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
+- Why: a person in 20 shared drives got the same full list 21 times in one night, and a full list read before a copy existed could destroy the file of that copy.
+- Scope: this counts on Grist reporting only the documents whose members changed, a document new to the drive included, and reporting them again when the same state is delivered again (linagora/twake-grist#19). Before that change Grist reports every document of the drive for any list that is not older than its last one, and a state still costs two reads and one message per document. A move without `drive_members` loses nothing: the next state reports the new grant. The night still sends one full `sync` per person.
+- Limit: when the state after the one that reported a document is handled first, the same list is not reported again, and a run stopped before its commands left is caught up by the night pass.

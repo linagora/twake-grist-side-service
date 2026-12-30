@@ -5,7 +5,7 @@ import type { Handler } from '../events/router.ts'
 import type { Docs, DriveGrant, Gesture, GestureResult, OnBehalf } from '../product/port.ts'
 import { DocsError } from '../product/port.ts'
 import { documentOf, parse } from './docs-events.ts'
-import { docsMembersOf, driveMemberList, hostOf } from './grants/grants.ts'
+import { docsMembersOf, driveMemberList, hostOf, membersWho } from './grants/grants.ts'
 import { pointerName, titleOf, type PointerOptions, type Pointers, type Who } from './pointers/reconcile.ts'
 
 const file = z.object({
@@ -336,6 +336,7 @@ export const driveRoutes = (deps: {
       // slot of the queue for everyone. If the older move is lost, the pointer stays in the drive it arrived in,
       // without a grant: nothing brings it back, not even the night.
       let taken: GestureResult
+      const arrival = arrived ? arrivalMembers(f, logger) : undefined
       try {
         taken = await applyAs(f, externalId, {
           field: 'move',
@@ -343,7 +344,7 @@ export const driveRoutes = (deps: {
           sub: f.actor?.sub,
           ...authorOf(f),
           left: left ?? undefined,
-          arrived: arrived ? { source_id: arrived, owner_instance: f.instance, name: f.drive_name || arrived, ...arrivalMembers(f, logger) } : undefined
+          arrived: arrived ? { source_id: arrived, owner_instance: f.instance, name: f.drive_name || arrived, ...arrival } : undefined
         })
       } catch (err) {
         if (!(err instanceof DocsError && err.status === 403 && err.reason === 'unproven')) throw err
@@ -400,6 +401,8 @@ export const driveRoutes = (deps: {
         const here = await peopleHere(f, externalId)
         if (here.length > 0) await pointers.reconcile(here, externalId)
       }
+      // The members entering see the document in the drive at once (S2), without waiting for the state of the drive
+      if (arrival?.members) await pointers.reconcile(membersWho(arrival.members), externalId)
     }, (f) => (f.from ? `${f.from.instance}:${f.from.id}` : copyKey(f)), (f) => f.from?.drive_id || f.drive_id || null),
     // Only the owner trashes a document (T1); anyone else gets the pointer back (T3, T7)
     [DRIVE.fileTrashed]: withGesture(async (f, externalId) => {
