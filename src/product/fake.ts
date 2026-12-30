@@ -22,7 +22,11 @@ interface FakeMember extends Member {
 interface FakeGrant extends Grant {
   members: Map<string, FakeMember>
   membersAsOf: string | null
+  /** The members a full list or a member event last reported for it, and the date of that list */
+  reported?: { list: string; at: string }
 }
+
+const listOf = (g: FakeGrant) => JSON.stringify([...g.members.values()].filter((m) => !m.removed).map((m) => [m.email, !!m.read_only]).sort())
 
 const RANK: Record<Role, number> = { reader: 1, commenter: 2, editor: 3, administrator: 4, owner: 5 }
 
@@ -231,7 +235,7 @@ export class FakeDocs implements Docs {
     if (g.membersAsOf && asOf < g.membersAsOf) throw new DocsError(409, 'older than the last members')
     g.membersAsOf = asOf
     const listed = new Set(members.map((m) => m.email.toLowerCase()))
-    for (const [email, m] of g.members) if (!listed.has(email) && m.at < asOf) m.removed = true
+    for (const [email, m] of g.members) if (!m.removed && !listed.has(email) && m.at < asOf) Object.assign(m, { removed: true, at: asOf })
     for (const m of members) {
       const existing = g.members.get(m.email.toLowerCase())
       if (existing && existing.at > asOf) continue
@@ -240,6 +244,7 @@ export class FakeDocs implements Docs {
     return this.recompute(g.document_id)
   }
 
+  /** As Grist: a grant is reported when its members are not those last reported for it, or with that same list again */
   async putSourceMembers(source: { kind: string; id: string }, members: Member[], asOf: string, owner?: Member) {
     this.calls.push(`putSourceMembers:${source.id}:${members.map((m) => m.email).join(',')}`)
     const reports: MembersReport[] = []
@@ -256,16 +261,25 @@ export class FakeDocs implements Docs {
             (!m.workplace_fqdn || row.workplace_fqdn?.toLowerCase() === m.workplace_fqdn.toLowerCase())
           )
         })
-      if (g.membersAsOf && same) {
-        g.membersAsOf = asOf
-        continue
+      if (g.membersAsOf && same) g.membersAsOf = asOf
+      else {
+        // As the product: the list that takes the owner off makes what the grant gave her her own
+        const row = owner && g.members.get(owner.email)
+        const sub = row && !row.removed ? this.subOf(owner!.email) : null
+        const access = sub ? this.docs.get(g.document_id)!.accesses.get(sub) : undefined
+        if (access) access.managed = false
+        await this.putGrantMembers(g.id, members, asOf)
       }
-      // As the product: the list that takes the owner off makes what the grant gave her her own
-      const row = owner && g.members.get(owner.email)
-      const sub = row && !row.removed ? this.subOf(owner!.email) : null
-      const access = sub ? this.docs.get(g.document_id)!.accesses.get(sub) : undefined
-      if (access) access.managed = false
-      reports.push(await this.putGrantMembers(g.id, members, asOf))
+      const list = listOf(g)
+      if (g.reported?.list === list && g.reported.at !== asOf) continue
+      g.reported = { list, at: asOf }
+      const of = (rows: FakeMember[]) => rows.flatMap((m) => {
+        const sub = this.subOf(m.email)
+        return sub ? [this.person(sub)] : []
+      })
+      const rows = [...g.members.values()]
+      const live = rows.filter((m) => !m.removed)
+      reports.push({ document_id: g.document_id, member_count: live.length, changed: of(live), removed: of(rows.filter((m) => m.removed && m.at === asOf)) })
     }
     return reports
   }
@@ -289,6 +303,7 @@ export class FakeDocs implements Docs {
     const reports: MembersReport[] = []
     for (const g of this.grantsById.values()) {
       if (g.source_kind !== source.kind || g.source_id !== source.id) continue
+      const before = listOf(g)
       for (const [list, removed] of [[change.add, false], [change.remove, true]] as const) {
         for (const m of list) {
           const key = m.email.toLowerCase()
@@ -297,6 +312,8 @@ export class FakeDocs implements Docs {
           g.members.set(key, { ...existing, ...m, email: key, at, removed })
         }
       }
+      // Reported here on every grant: those up to date before the event still are after it
+      if (g.reported?.list === before) g.reported = { ...g.reported, list: listOf(g) }
       reports.push(this.recompute(g.document_id))
     }
     return reports
