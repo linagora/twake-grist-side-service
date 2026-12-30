@@ -80,3 +80,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: nobody yet, written by an agent session (Claude Code), 2026-12-30; open question for Crash-- (CTO)
 - Why: written so that the difference with Docs is known while the question is open. Doing as Docs would change Grist, where the copy reads the role of the person, and this service.
 - Scope: copies made in Drive of a Grist document. Nothing changes in the code.
+
+## 2026-12-30, [Architecture] The pointer of a copy is dated when Grist has made the copy
+
+- Decision: the `ensure` that points the file of a copy made in Drive to its new document carries the time it is sent, after Grist answered, not the date of the copy gesture. When the copy was made by an earlier delivery of the message, the name is the title Grist holds, not the name of the event.
+- Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
+- Why: a full `sync` of the person read before Grist had the copy, so without it, came later than the gesture: the stack destroyed the file of the copy, and the next `sync` made another one in the Grist folder.
+- Scope: a name given to the file in Drive before Grist answered is replaced at once by the title of the copy, where the next full `sync` replaced it before. The grant of the drive keeps the date of the gesture.
