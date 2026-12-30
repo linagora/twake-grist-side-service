@@ -87,3 +87,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
 - Why: a full `sync` of the person read before Grist had the copy, so without it, came later than the gesture: the stack destroyed the file of the copy, and the next `sync` made another one in the Grist folder.
 - Scope: a name given to the file in Drive before Grist answered is replaced at once by the title of the copy, where the next full `sync` replaced it before. The grant of the drive keeps the date of the gesture.
+
+## 2026-12-30, [Architecture] A drive member who changed e-mail moves in one change
+
+- Decision: a drive member event that carries `previous_email`, different from `email` apart from case, takes the row of the former e-mail in the same change as it adds the new one. When the member leaves the drive, or is invited by e-mail and not in yet, the rows of both e-mails go.
+- Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
+- Why: Grist keeps one row per e-mail, and the event is what tells that two e-mails stand for one member.
+- Scope: the members events of a drive (linagora/cozy-stack#5776). Deploy this service before the stack sends member events with `previous_email`.
