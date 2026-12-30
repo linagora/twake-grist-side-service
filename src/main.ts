@@ -6,6 +6,7 @@ import { createConsumer } from './infra/consumer.ts'
 import { createHealthServer } from './infra/http.ts'
 import { docsRoutes } from './modules/docs-events.ts'
 import { driveRoutes } from './modules/drive-events.ts'
+import { driveWorkspaceRoutes } from './modules/drives.ts'
 import { createGrants } from './modules/grants/grants.ts'
 import { platformRoutes } from './modules/platform-events.ts'
 import { createPointers } from './modules/pointers/reconcile.ts'
@@ -51,7 +52,8 @@ const main = async () => {
   const routes = {
     ...docsRoutes({ docs, pointers, grants, directory, options, logger }),
     ...driveRoutes({ docs, pointers, options, logger }),
-    ...platformRoutes({ docs, pointers, grants, logger }),
+    ...platformRoutes({ docs, pointers, logger }),
+    ...driveWorkspaceRoutes({ docs, grants, sites, logger }),
     ...siteRoutes({ docs, sites, logger })
   }
   const router = createRouter(routes, logger, (type, outcome) => {

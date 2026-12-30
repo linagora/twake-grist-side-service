@@ -143,6 +143,20 @@ export const createDocsClient = (options: {
     async deleteSite(organizationId) {
       await call('DELETE', admin(`/sites/${segment(organizationId)}/`))
     },
+    async putDriveWorkspace(sharingId, d) {
+      await call('PUT', admin(`/drives/${segment(sharingId)}/`), {
+        instance: d.instance, organization_id: d.organizationId, owner_email: d.ownerEmail, name: d.name, root_id: d.rootId, at: d.at
+      })
+    },
+    async removeDriveWorkspace(sharingId, instance, at, permanent, reason) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/remove`), { instance, at, permanent, reason })
+    },
+    async renameDriveWorkspace(sharingId, instance, name, at) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/rename`), { instance, name, at })
+    },
+    async restoreDriveWorkspace(sharingId, instance, at) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/restore`), { instance, at })
+    },
 
     /**
      * Grist has no API on behalf of a person for the service: her role is read in the people of the document, found

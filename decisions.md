@@ -60,6 +60,20 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: Grist keeps organizations apart by itself, and its sites are filled from the directory, the only source of who belongs to an organization.
 - Scope: ldap-rest publishes no rename of an organization and no change of e-mail; the night pass reads them. Members are written with a date, as the grants of Docs: `at` is the `timestamp` of the `b2b.member.*` event and `as_of` the time the directory was read, and Grist ignores a change older than the last one about a person. An event without `timestamp` is dated when it is handled, so its retry is not guarded. The site itself is not dated: an `organization.created` delivered again after the deletion brings it back until the night pass. A missing site is the 404 `{"reason":"no_site"}` only: any other 404 is retried. A list Grist refuses as too large is dead lettered and logged. A date more than 5 minutes ahead of the clock of the service is not kept: the time of the event, else the time it is handled, stands for it, so no date outranks every later change. `user.created` joins the site dated by its event too. An empty list of active people is not written: the site keeps its members, and the member events take them out.
 
+## 2026-12-24, [Architecture] One workspace of Grist per shared drive, trashed, restored and deleted with it
+
+- Decision: the service listens to `com.twake.drive.sharing.drive.created.v1`, `.removed.v1`, `.restored.v1` and `.destroyed.v1` on activity. A created drive, or the `drive.state` that answers a describe, gives its members to Grist first, then makes its workspace through `PUT /twake-service/drives/:sharing_id/`: in the site of the organization of `twakeorg`, made first when it is missing, else in the personal site of the owner of the drive. A removed drive puts the workspace in the trash of Grist, a restored one (its root back from the trash of Drive) takes it back out through `POST /twake-service/drives/:sharing_id/restore`, a destroyed one deletes it for good, through `POST /twake-service/drives/:sharing_id/remove`.
+- Decided by: Crash-- (CTO), the personal site of an owner without organization and the restoration included (2026-12-25)
+- Why: the members of a drive find its documents together in Grist, and create there; Grist follows Drive, whose folder goes to the trash first and can come back from it.
+- Scope: needs `pointers.drive_events` on in the stack, or no workspace is ever removed. A lost creation is made again only when a describe is answered for the drive. The destruction is final in Grist, whatever its date. A restoration Grist answers it cannot do (drive unknown, destroyed, or workspace already purged after 30 days) is logged and acknowledged. Every call names the `instance` of the event, which Grist matches against the one that made the workspace. A drive without root, without owner e-mail, or whose `root_type` is `file` (a file shared alone) gets no workspace, only its members. A drive without `root_type` comes from a stack that does not tell it, and is taken for a folder.
+
+## 2026-12-25, [Product] The reason of a removal and the name of a drive go to Grist
+
+- Decision: superseding the removal of 2026-12-24, `drive.removed` passes its `reason` to `POST /twake-service/drives/:sharing_id/remove`: `revoked` (the owner stops sharing, the folder stays in her Drive) leaves the workspace to the owner alone, `trashed` (the folder went to the trash) puts it in the trash of Grist. `com.twake.drive.sharing.drive.renamed.v1` renames the workspace through `POST /twake-service/drives/:sharing_id/rename` (`instance`, `name`, `at`).
+- Decided by: Crash-- (CTO), 2026-12-25
+- Why: the owner keeps her Grist documents while she keeps the folder, and the members find the workspace under the name of the drive.
+- Scope: a removal without reason, from a stack before it, goes to Grist as it is, which keeps the workspace. A rename of a drive Grist does not know (404) is logged and acknowledged.
+
 ## 2026-12-28, [Architecture] A move back names the folder of the move it answers
 
 - Decision: the `ensure` that puts a pointer back after a refused move within an instance (a `fileId` and a `dirId`) also names `refusedDirId`, the `dir_id` of `com.twake.drive.file.moved.v1`. No other command carries it.
@@ -80,6 +94,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
 - Why: the pointer waited for the next resynchronisation, and the folder a person chose comes first.
 - Scope: `document.created` with a placement. A stack without linagora/cozy-stack#5752 refuses that command, as it does for a creator Grist knows.
+
+## 2026-12-29, [Architecture] A drive the stack tells ended keeps its grants and leaves its workspace to its owner
+
+- Decision: on a `drive.state` with `ended: true`, the service gives Grist the empty list of members at `at`, then removes the workspace of the drive with the reason `revoked`. The grants of the drive are kept, without members, and grants without members are not cleaned up for now.
+- Decided by: an agent session (Claude Code), 2026-12-29, to be confirmed by Crash-- (CTO)
+- Why: the list is dated and guarded as any other, which the removal of a grant is not. The removal of the workspace does what `drive.removed` does, when that event did not come.
+- Scope: `ended` is sent in reply to a describe only, so it follows the night pass. Grist ignores the removal for a drive that is no longer live. For a drive Grist never knew, the removal writes one `revoked` row in `twake_drives`, which changes nothing else.
 
 ## 2026-12-30, [Product] A copy by a person who reads a document by its link alone differs from Docs (open)
 

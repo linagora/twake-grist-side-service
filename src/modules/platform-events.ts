@@ -6,7 +6,7 @@ import { DRIVE, PLATFORM } from '../events/topology.ts'
 import type { Docs, Member } from '../product/port.ts'
 import { DocsError } from '../product/port.ts'
 import { parse } from './docs-events.ts'
-import { driveMemberList, groupDocId, hostOf, touched, type Grants } from './grants/grants.ts'
+import { groupDocId, hostOf, touched } from './grants/grants.ts'
 import type { Pointers, Who } from './pointers/reconcile.ts'
 
 /** `user.created` on the auth exchange (ADR 057). */
@@ -39,13 +39,6 @@ const driveMember = z.object({
   status: z.string().optional()
 })
 
-/** The reply of the stack to drive.sharing.describe */
-const driveState = z.object({
-  sharing_id: z.string().min(1),
-  members: driveMemberList,
-  at: z.string().min(1)
-})
-
 /** How far ahead of the clock of the service a date may be: beyond, it would outrank every later change */
 const CLOCK_SKEW_MS = 5 * 60_000
 
@@ -64,10 +57,9 @@ export const timeOf = (value: string | number | undefined, event: Incoming): str
 export const platformRoutes = (deps: {
   docs: Docs
   pointers: Pointers
-  grants: Grants
   logger: Logger
 }): Record<string, Handler> => {
-  const { docs, pointers, grants, logger } = deps
+  const { docs, pointers, logger } = deps
 
   /** Members added to or removed from every grant of a source, then their pointers. */
   const changeMembers = async (source: { kind: string; id: string }, change: { add: Member[]; remove: Member[] }, at: string, also: Who[] = []) => {
@@ -143,10 +135,6 @@ export const platformRoutes = (deps: {
     },
     [DRIVE.memberAdded]: async (event) => driveMemberChanged(event, false),
     [DRIVE.memberUpdated]: async (event) => driveMemberChanged(event, false),
-    [DRIVE.memberRemoved]: async (event) => driveMemberChanged(event, true),
-    [DRIVE.driveState]: async (event) => {
-      const s = parse(driveState, event)
-      await grants.driveState({ ...s, at: timeOf(s.at, event) })
-    }
+    [DRIVE.memberRemoved]: async (event) => driveMemberChanged(event, true)
   }
 }
