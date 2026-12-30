@@ -122,3 +122,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO)
 - Why: Grist keeps one row per e-mail, and the event is what tells that two e-mails stand for one member.
 - Scope: the members events of a drive (linagora/cozy-stack#5776). Deploy this service before the stack sends member events with `previous_email`.
+
+## 2026-12-30, [Architecture] The owner named by an ended drive is given apart from its members
+
+- Decision: the `owner` of a `sharing.drive.state` (linagora/cozy-stack#5773) goes to Grist beside the empty list of members, and her pointers are synced as personal ones. It is read on an ended drive of a person only; anywhere else it is ignored.
+- Decided by: an agent session (Claude Code), 2026-12-30, to be confirmed by Crash-- (CTO).
+- Why: nobody is in an ended drive, and its owner holds its documents by herself.
+- Scope: a state without `owner`, from an older stack, is applied as before.

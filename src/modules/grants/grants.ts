@@ -21,7 +21,7 @@ const who = (p: Person): Who => ({ sub: p.sub, email: p.email, instance: p.workp
 /** The people whose access a members change touched. */
 export const touched = (reports: MembersReport[]): Who[] => reports.flatMap((r) => [...r.changed, ...r.removed]).map(who)
 
-const stateMember = z.object({ member: z.string().min(1), email: z.string().optional(), read_only: z.boolean().optional(), status: z.string().optional() })
+export const stateMember = z.object({ member: z.string().min(1), email: z.string().optional(), read_only: z.boolean().optional(), status: z.string().optional() })
 /** Invited by e-mail, pending or revoked: no instance yet, and no access to give */
 const notYetMember = z.object({ member: z.literal('').optional(), status: z.string().refine((s) => s !== 'ready' && s !== 'owner') })
 type StateMember = z.infer<typeof stateMember>
@@ -49,6 +49,10 @@ export interface DriveState {
   sharing_id: string
   members: StateMember[]
   at: string
+  ended?: boolean
+  org_drive?: boolean
+  /** Named apart from the members by the state of an ended drive of a person */
+  owner?: StateMember
 }
 
 export interface Grants {
@@ -99,12 +103,16 @@ export const createGrants = (deps: { docs: Docs; stack: Stack; directory: Direct
 
   const driveState = async (state: DriveState) => {
     const members = docsMembersOf(state.members)
+    // Anywhere else than in an ended drive of a person, an owner named apart is no part of the contract
+    const [owner] = docsMembersOf(state.ended && !state.org_drive && state.owner ? [state.owner] : [])
     // Docs reports only the documents whose members the state changes
-    const reports = await docs.putSourceMembers({ kind: 'shared_drive', id: state.sharing_id }, members, state.at)
+    const reports = await docs.putSourceMembers({ kind: 'shared_drive', id: state.sharing_id }, members, state.at, owner)
     for (const report of reports) await pointers.reconcile(touched([report]), report.document_id)
     // A member already holding a personal pointer sees the document in the drive now (S2), also on a grant
     // born with its members (a move between drives) that no report names: one sync of the members, whatever the reports
-    await pointers.reconcile(members.map((m) => ({ sub: null, email: m.email, instance: m.workplace_fqdn })))
+    // The owner of an ended drive holds its documents by herself: her pointers are personal ones again
+    const synced = owner ? [...members, owner] : members
+    await pointers.reconcile(synced.map((m) => ({ sub: null, email: m.email, instance: m.workplace_fqdn })))
   }
 
   return { sync, driveState }

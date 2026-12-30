@@ -6,7 +6,7 @@ import { DRIVE } from '../events/topology.ts'
 import type { Docs } from '../product/port.ts'
 import { DocsError } from '../product/port.ts'
 import { parse } from './docs-events.ts'
-import { driveMemberList, type Grants } from './grants/grants.ts'
+import { driveMemberList, type Grants, stateMember } from './grants/grants.ts'
 import { timeOf } from './platform-events.ts'
 import type { Sites } from './sites.ts'
 
@@ -27,7 +27,11 @@ const driveState = z.object({
   root_type: z.string().optional(),
   /** in the reply to a describe only: the owner revoked the drive */
   ended: z.boolean().optional(),
+  /** in the reply to a describe: an organization owns the drive, not a person */
+  org_drive: z.boolean().optional(),
   members: driveMemberList,
+  /** beside the empty members of an ended drive of a person */
+  owner: stateMember.optional(),
   at: z.string().min(1)
 })
 
@@ -48,10 +52,10 @@ export const driveWorkspaceRoutes = (deps: { docs: Docs; grants: Grants; sites: 
     const s = parse(driveState, event)
     const at = timeOf(s.at, event)
     // The members first: the documents of the drive must not wait for its workspace
-    await grants.driveState({ sharing_id: s.sharing_id, members: s.members, at })
+    await grants.driveState({ sharing_id: s.sharing_id, members: s.members, at, ended: s.ended, org_drive: s.org_drive, owner: s.owner })
     // As a revocation, in case its `drive.removed` was lost; Grist ignores it for a drive no longer live
     if (s.ended) {
-      await docs.removeDriveWorkspace(s.sharing_id, s.instance, at, false, 'revoked')
+      await docs.removeDriveWorkspace(s.sharing_id, s.instance, at, false, 'revoked', s.org_drive)
       return
     }
     const rootId = s.file_ids?.[0]
@@ -64,7 +68,7 @@ export const driveWorkspaceRoutes = (deps: { docs: Docs; grants: Grants; sites: 
       logger.info({ sharingId: s.sharing_id }, 'a file shared alone: no workspace')
       return
     }
-    const drive = { instance: s.instance, organizationId: event.org ?? null, ownerEmail, name: s.name ?? '', rootId, at }
+    const drive = { instance: s.instance, organizationId: event.org ?? null, ownerEmail, name: s.name ?? '', rootId, at, orgDrive: s.org_drive }
     try {
       await docs.putDriveWorkspace(s.sharing_id, drive)
     } catch (err) {

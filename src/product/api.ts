@@ -85,11 +85,12 @@ export const createDocsClient = (options: {
     users: () => all<Person>(admin('/users/?page_size=200')),
     putGrantMembers: async (grantId, members, asOf) =>
       call<MembersReport>('PUT', admin(`/grants/${segment(grantId)}/members/`), { members, as_of: asOf }),
-    async putSourceMembers(source, members, asOf) {
+    async putSourceMembers(source, members, asOf, owner) {
       const { documents } = await call<{ documents: MembersReport[] }>('PUT', admin('/grants/members/'), {
         source_kind: source.kind,
         source_id: source.id,
         members,
+        owner,
         as_of: asOf
       })
       return documents
@@ -145,11 +146,12 @@ export const createDocsClient = (options: {
     },
     async putDriveWorkspace(sharingId, d) {
       await call('PUT', admin(`/drives/${segment(sharingId)}/`), {
-        instance: d.instance, organization_id: d.organizationId, owner_email: d.ownerEmail, name: d.name, root_id: d.rootId, at: d.at
+        instance: d.instance, organization_id: d.organizationId, owner_email: d.ownerEmail, name: d.name, root_id: d.rootId, at: d.at,
+        org_drive: d.orgDrive
       })
     },
-    async removeDriveWorkspace(sharingId, instance, at, permanent, reason) {
-      await call('POST', admin(`/drives/${segment(sharingId)}/remove`), { instance, at, permanent, reason })
+    async removeDriveWorkspace(sharingId, instance, at, permanent, reason, orgDrive) {
+      await call('POST', admin(`/drives/${segment(sharingId)}/remove`), { instance, at, permanent, reason, org_drive: orgDrive })
     },
     async renameDriveWorkspace(sharingId, instance, name, at) {
       await call('POST', admin(`/drives/${segment(sharingId)}/rename`), { instance, name, at })

@@ -1,5 +1,5 @@
 import pino from 'pino'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDirectory } from '../directory/directory.ts'
 import type { Incoming } from '../events/envelope.ts'
 import { DRIVE } from '../events/topology.ts'
@@ -29,7 +29,7 @@ const setup = () => {
     const event: Incoming = { source: 'twake://drive', id: `e${n++}`, type, payload, time: new Date().toISOString(), org }
     return routes[type]!(event)
   }
-  return { docs, directory, emit }
+  return { docs, stack, directory, emit }
 }
 
 const created = (extra: object = {}) => ({
@@ -195,5 +195,62 @@ describe('the workspace of a shared drive', () => {
     await t.emit(DRIVE.driveState, ended(3), ACME)
     expect(removals()).toEqual([`removeDriveWorkspace:team:${ALICE}:trashed`, `removeDriveWorkspace:team:${ALICE}:revoked`])
     expect(t.docs.driveWorkspaces.get('team')).toMatchObject({ state: 'removed', at: at(2) })
+  })
+
+  it('gives Grist the org_drive of the state of a drive, at its end too', async () => {
+    await t.emit(DRIVE.driveState, created({ org_drive: false }), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBe(false)
+    await t.emit(DRIVE.driveState, created({ ended: true, file_ids: [], members: [], org_drive: true, at: at(2) }), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBe(true)
+  })
+
+  it('gives Grist no org_drive for an event that has none', async () => {
+    await t.emit(DRIVE.driveCreated, created(), ACME)
+    expect(t.docs.driveWorkspaces.get('team')?.orgDrive).toBeUndefined()
+  })
+})
+
+describe('the end of a drive whose state names its owner', () => {
+  const owner = { member: `https://${ALICE}`, email: 'alice@acme.example.net', read_only: false, status: 'owner' }
+  const ended = (s: number, extra: object = {}) =>
+    created({ ended: true, org_drive: false, name: undefined, file_ids: [], members: [], owner, at: at(s), ...extra })
+  let t: ReturnType<typeof setup>
+  // A document a member made in the drive, which its owner reaches through the drive alone
+  beforeEach(async () => {
+    t = setup()
+    t.docs.addUser('alice', 'alice@acme.example.net', ALICE)
+    t.docs.addUser('bob', 'bob@acme.example.net', 'bob.example.net')
+    t.docs.addUser('erin', 'erin@acme.example.net', 'erin.example.net')
+    t.docs.addDoc('N', 'Notes', { accesses: { erin: 'owner' } })
+    t.docs.addGrant('N', { source_kind: 'shared_drive', source_id: 'team', role: 'editor', owner_instance: ALICE })
+    await t.emit(DRIVE.driveState, created())
+    t.stack.put('bob.example.net', { externalId: 'N', name: 'Notes.grist' })
+  })
+
+  it('leaves her the document and its pointer, and takes both from the member', async () => {
+    await t.emit(DRIVE.driveState, ended(2))
+    expect([t.docs.roleOf('N', 'alice'), t.docs.roleOf('N', 'bob')]).toEqual(['editor', null])
+    expect([t.stack.names(ALICE), t.stack.names('bob.example.net')]).toEqual([['Notes.grist'], []])
+  })
+
+  it('reads the address of the owner, sent with a trailing slash, as her instance', async () => {
+    const sent = vi.spyOn(t.docs, 'putSourceMembers')
+    await t.emit(DRIVE.driveState, ended(2, { owner: { ...owner, member: `https://${ALICE}/` } }))
+    expect(sent.mock.calls[0]![3]).toMatchObject({ workplace_fqdn: ALICE })
+  })
+
+  it('gives nothing back to an owner who lost the document since', async () => {
+    await t.emit(DRIVE.driveState, ended(2))
+    t.docs.docs.get('N')!.accesses.delete('alice')
+    for (const s of [2, 1, 3]) await t.emit(DRIVE.driveState, ended(s))
+    expect(t.docs.roleOf('N', 'alice')).toBe(null)
+  })
+
+  it.each([
+    ['without ended', { ended: undefined }],
+    ['of an organization', { org_drive: true }]
+  ])('ignores the owner of a state %s', async (_, extra) => {
+    await t.emit(DRIVE.driveState, ended(2, extra))
+    expect(t.docs.roleOf('N', 'alice')).toBe(null)
   })
 })

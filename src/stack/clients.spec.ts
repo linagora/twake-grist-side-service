@@ -67,6 +67,22 @@ describe('the Docs client', () => {
     expect((await docs.document('doc-1')).grants[0]?.document_id).toBe('doc-1')
   })
 
+  it('names the kind of a drive org_drive, at its workspace and at its removal', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const docs = createDocsClient({
+      baseUrl: 'http://docs',
+      token: 't',
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+        return json({})
+      }
+    })
+    const at = '2026-12-29T10:00:00.000Z'
+    await docs.putDriveWorkspace('team', { instance: 'acme.example', organizationId: 'acme', ownerEmail: null, name: 'Team', rootId: 'r', at, orgDrive: true })
+    await docs.removeDriveWorkspace('team', 'acme.example', at, false, 'revoked', false)
+    expect(bodies.map((b) => b.org_drive)).toEqual([true, false])
+  })
+
   it('dates a drive grant, so that Docs refuses it after a newer move', async () => {
     const bodies: Record<string, unknown>[] = []
     const docs = createDocsClient({
