@@ -14,7 +14,7 @@ import type { Pointers, Who } from '../pointers/reconcile.ts'
 export const groupDocId = (orgId: string, externalId: string): string =>
   'b2b-group-' + createHash('sha256').update(`${orgId.trim()}\0${externalId.trim()}`).digest('hex').slice(0, 32)
 
-export const hostOf = (instance: string): string => instance.replace(/^https?:\/\//, '').replace(/\/$/, '')
+export const hostOf = (instance: string): string => instance.replace(/^https?:\/\//, '').replace(/\/$/, '').toLowerCase()
 
 const who = (p: Person): Who => ({ sub: p.sub, email: p.email, instance: p.workplace_fqdn ?? null })
 
@@ -34,14 +34,16 @@ export const driveMemberList = z.array(z.union([stateMember, notYetMember])).tra
 
 /** The members of a drive Docs gives the documents of the drive to: the owner too, she sees them there */
 export const docsMembersOf = (members: StateMember[]): Member[] => {
-  const byEmail = new Map<string, Member>()
+  const byKey = new Map<string, Member>()
   for (const m of members) {
-    if ((m.status !== 'ready' && m.status !== 'owner') || !m.email) continue
-    const member = { email: m.email.toLowerCase(), workplace_fqdn: hostOf(m.member), read_only: m.read_only ?? false }
-    // Grist keeps one line per e-mail: two entries of one person keep the write, whatever their order
-    if (!byEmail.has(member.email) || !member.read_only) byEmail.set(member.email, member)
+    if (m.status !== 'ready' && m.status !== 'owner') continue
+    const email = m.email?.toLowerCase()
+    const member: Member = { ...(email ? { email } : {}), workplace_fqdn: hostOf(m.member), read_only: m.read_only ?? false }
+    // One member per e-mail, or per instance without one: two entries of one person keep the write, whatever their order
+    const key = email || `instance:${member.workplace_fqdn}`
+    if (!byKey.has(key) || !member.read_only) byKey.set(key, member)
   }
-  return [...byEmail.values()]
+  return [...byKey.values()]
 }
 
 /** A shared drive as its owner holds it: the data of a sharing.drive.state event. */
@@ -104,7 +106,7 @@ export const createGrants = (deps: { docs: Docs; stack: Stack; directory: Direct
     for (const report of reports) await pointers.reconcile(touched([report]), report.document_id)
     // A member already holding a personal pointer sees the document in the drive now (S2), also on a grant
     // born with its members (a move between drives) that no report names: one sync of the members, whatever the reports
-    await pointers.reconcile(members.map((m) => ({ sub: null, email: m.email, instance: m.workplace_fqdn })))
+    await pointers.reconcile(members.map((m) => ({ sub: null, email: m.email ?? null, instance: m.workplace_fqdn })))
   }
 
   return { sync, driveState }
