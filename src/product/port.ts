@@ -152,7 +152,17 @@ export interface Docs {
    */
   poseDriveGrant(docId: string, by: { creationProof: string } | { copyKey: string }, asOf: string, drive?: DriveGrant): Promise<boolean>
   deleteGrant(docId: string, grantId: string): Promise<void>
-  ensureUser(user: { sub: string; email: string; workplaceFqdn?: string; organizationId?: string }): Promise<{ id: string; created: boolean }>
+  /** `at`: the date of the event, so Grist keeps a later leave of the site over a retried join */
+  ensureUser(user: { sub: string; email: string; workplaceFqdn?: string; organizationId?: string; at: string }): Promise<{ id: string; created: boolean }>
+
+  /** Admin: the team site of an organization of the Workplace, made or renamed; an organization deleted gets it back */
+  putSite(organizationId: string, name: string): Promise<void>
+  /** Admin: the complete members of the site of an organization, by e-mail, read at asOf; DocsError 404 `no_site` without a site */
+  putSiteMembers(organizationId: string, emails: string[], asOf: string): Promise<void>
+  /** Admin: who joined and who left the organization, at the time of the event; a change older than the last one about a person is ignored. DocsError 404 `no_site` without a site */
+  changeSiteMembers(organizationId: string, change: { add: string[]; remove: string[] }, at: string): Promise<void>
+  /** Admin: the organization is deleted, its members leave its site; DocsError 404 `no_site` without a site */
+  deleteSite(organizationId: string): Promise<void>
 
   /** The role of a person, found by her instance when given, as the sub of the stack may not be the one of Grist */
   getDocument(person: OnBehalf, id: string): Promise<DocSummary>

@@ -144,8 +144,9 @@ describe('stories, without a database', () => {
     const source = groupDocId('acme', 'rh')
     const grantId = t.docs.addGrant('G', { source_kind: 'group', source_id: source, organization_id: 'acme', external_id: 'rh', role: 'reader' })
     // The list read at T0 has no bob; bob joins at T1; the list is written after
-    await t.emit(PLATFORM.groupMemberAdded, { organizationId: 'acme', id: 'rh', timestamp: '2099-01-01T00:00:01Z', members: [{ username: 'bob', email: 'bob@example.net', workplaceFqdn: BOB }] })
-    await t.docs.putGrantMembers(grantId, [], '2099-01-01T00:00:00Z')
+    const t0 = Date.now() - 60_000
+    await t.emit(PLATFORM.groupMemberAdded, { organizationId: 'acme', id: 'rh', timestamp: new Date(t0 + 1000).toISOString(), members: [{ username: 'bob', email: 'bob@example.net', workplaceFqdn: BOB }] })
+    await t.docs.putGrantMembers(grantId, [], new Date(t0).toISOString())
     expect(t.docs.roleOf('G', 'bob')).toBe('reader')
     expect(t.stack.names(BOB)).toEqual(['G.grist'])
   })

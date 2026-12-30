@@ -18,6 +18,16 @@ export interface Directory {
   groupMemberCount(organizationId: string, groupId: string): Promise<number | null>
   /** The instance of a person, from the workplace locator; null when unknown */
   locate(email: string): Promise<string | null>
+  /** The e-mails of the active people of an organization, technical accounts left out; null for an organization ldap-rest does not have */
+  organizationMembers(organizationId: string): Promise<string[] | null>
+  /** Every organization, with its name, for the night */
+  organizations(): Promise<DirectoryOrganization[]>
+}
+
+export interface DirectoryOrganization {
+  id: string
+  name: string
+  deleted: boolean
 }
 
 export class DirectoryError extends Error {
@@ -117,6 +127,38 @@ export const createDirectory = (options: {
       if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) throw new DirectoryError(502, `GET members of ${org}/${groupId}: no total`)
       return total
     },
+    async organizationMembers(org) {
+      const emails: string[] = []
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const url = `${ldap}/v1/organizations/${segment(org)}/users?status=active&limit=1000&page=${page}`
+        let res: { users?: { mail?: string | string[] }[]; pagination?: { totalPages?: unknown } } | null
+        try {
+          res = await get(url, signHmac(url, options.ldapRestHmac))
+        } catch (err) {
+          if (err instanceof DirectoryError && err.status === 410) return null
+          throw err
+        }
+        if (!res) return null
+        const total = res.pagination?.totalPages
+        // A page that says no number of pages would never end the reading, and an empty list would empty the site
+        if (!Array.isArray(res.users) || typeof total !== 'number' || !Number.isInteger(total)) throw new DirectoryError(502, `GET users of ${org}: not a page of users`)
+        for (const u of res.users) {
+          const email = first(u?.mail)
+          // A mail without @ would make Grist refuse the whole list
+          if (typeof email === 'string' && email.includes('@')) emails.push(email.toLowerCase())
+        }
+        if (page >= total) return emails
+      }
+      throw new DirectoryError(502, `GET users of ${org}: more than ${MAX_PAGES} pages`)
+    },
+    async organizations() {
+      const url = `${ldap}/v1/organizations`
+      const res = await get<{ id?: unknown; name?: unknown; status?: unknown }[]>(url, signHmac(url, options.ldapRestHmac))
+      if (!Array.isArray(res)) throw new DirectoryError(502, 'GET organizations: not a list')
+      return res.flatMap((o) => typeof o?.id === 'string' && o.id
+        ? [{ id: o.id, name: typeof o.name === 'string' ? o.name : '', deleted: o.status === 'deleted' }]
+        : [])
+    },
     async locate(email) {
       if (!options.locatorUrl) return null
       const url = `${options.locatorUrl.replace(/\/$/, '')}/api/admin/locator/${segment(email)}`
@@ -150,5 +192,17 @@ export class FakeDirectory implements Directory {
   async locate(email: string) {
     this.calls.push(`locate:${email}`)
     return this.located.get(email) ?? null
+  }
+
+  orgs = new Map<string, DirectoryOrganization & { members: string[] }>()
+
+  async organizationMembers(org: string) {
+    this.calls.push(`organization:${org}`)
+    return this.orgs.get(org)?.members ?? null
+  }
+
+  async organizations() {
+    this.calls.push('organizations')
+    return [...this.orgs.values()].map(({ id, name, deleted }) => ({ id, name, deleted }))
   }
 }

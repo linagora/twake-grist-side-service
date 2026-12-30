@@ -38,7 +38,14 @@ export const PLATFORM = {
   groupUpdated: 'b2b.group.updated',
   groupDeleted: 'b2b.group.deleted',
   groupMemberAdded: 'b2b.group.member.added',
-  groupMemberRemoved: 'b2b.group.member.removed'
+  groupMemberRemoved: 'b2b.group.member.removed',
+  // ldap-rest publishes it without the b2b. prefix (twake_instance_organization_created_key)
+  organizationCreated: 'organization.created',
+  organizationDeleted: 'b2b.organization.deleted',
+  memberCreated: 'b2b.member.created',
+  memberEnabled: 'b2b.member.enabled',
+  memberDisabled: 'b2b.member.disabled',
+  memberDeleted: 'b2b.member.deleted'
 } as const
 
 export interface Binding {
@@ -51,5 +58,12 @@ export const bindings: Binding[] = [
   ...Object.values(DOCS).map((routingKey) => ({ exchange: 'activity', routingKey })),
   ...Object.values(DRIVE).map((routingKey) => ({ exchange: 'activity', routingKey })),
   { exchange: 'auth', routingKey: PLATFORM.userCreated },
-  { exchange: 'b2b', routingKey: 'b2b.group.#' }
+  { exchange: 'b2b', routingKey: 'b2b.group.#' },
+  // The site of an organization and its members
+  { exchange: 'b2b', routingKey: PLATFORM.organizationCreated },
+  { exchange: 'b2b', routingKey: PLATFORM.organizationDeleted },
+  { exchange: 'b2b', routingKey: PLATFORM.memberCreated },
+  { exchange: 'b2b', routingKey: PLATFORM.memberEnabled },
+  { exchange: 'b2b', routingKey: PLATFORM.memberDisabled },
+  { exchange: 'b2b', routingKey: PLATFORM.memberDeleted }
 ]
